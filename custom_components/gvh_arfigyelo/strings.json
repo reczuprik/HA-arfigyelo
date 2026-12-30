@@ -1,0 +1,14 @@
+{
+  "title": "GVH Árfigyelő",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Árfigyelő",
+        "description": "Egy bevásárlólistát és egy kosárérzékelőt ad hozzá. A termékeket az Árfigyelő oldalon kezeled."
+      }
+    },
+    "abort": {
+      "already_configured": "A bevásárlástervező már be van állítva."
+    }
+  }
+}

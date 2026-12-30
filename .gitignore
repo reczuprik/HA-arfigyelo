@@ -1,0 +1,8 @@
+# Private data never belongs here
+*.csv
+*.zip
+products.json
+*login*.json
+config.json
+imports/
+__pycache__/

@@ -1,0 +1,74 @@
+blueprint:
+  name: Árfigyelő - bevásárlólista érkezéskor
+  description: >-
+    Amikor valaki egy bolt zónájába ér, a telefonja megmutatja, mit kell ott venni.
+    Koppintásra megnyílik a lista. Ha ehhez a bolthoz nincs tétel, nem jön üzenet.
+    Boltonként és személyenként egy automatizmust készíts.
+  domain: automation
+  homeassistant:
+    min_version: 2024.10.0
+  input:
+    person:
+      name: Személy
+      selector:
+        entity:
+          filter:
+            domain: person
+    zone:
+      name: A bolt zónája
+      selector:
+        entity:
+          filter:
+            domain: zone
+    shop:
+      name: Bolt
+      selector:
+        select:
+          options: [Lidl, Auchan, Tesco, Spar, Aldi, Rossmann, dm]
+    phone:
+      name: Telefon a Home Assistant alkalmazással
+      selector:
+        device:
+          filter:
+            integration: mobile_app
+    list:
+      name: Árfigyelő lista
+      selector:
+        entity:
+          filter:
+            domain: todo
+            integration: gvh_arfigyelo
+mode: single
+triggers:
+  - trigger: zone
+    entity_id: !input person
+    zone: !input zone
+    event: enter
+variables:
+  shop: !input shop
+  list: !input list
+actions:
+  - action: todo.get_items
+    target:
+      entity_id: !input list
+    data:
+      status: [needs_action]
+    response_variable: found
+  - variables:
+      lines: >-
+        {% set ns = namespace(rows=[]) %}
+        {% for x in found[list]['items'] if x.summary.startswith(shop ~ ': ') %}
+          {% set ns.rows = ns.rows + [x.summary[(shop | length) + 2:]] %}
+        {% endfor %}
+        {{ ns.rows }}
+  - condition: template
+    value_template: "{{ lines | count > 0 }}"
+  - domain: mobile_app
+    type: notify
+    device_id: !input phone
+    title: "{{ shop }}: {{ lines | count }}"
+    message: "{{ lines[:8] | join('\n') }}{{ '\n…' if lines | count > 8 }}"
+    data:
+      tag: arfigyelo_shop
+      url: "/todo?entity_id={{ list }}"
+      clickAction: "/todo?entity_id={{ list }}"

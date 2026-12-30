@@ -1,0 +1,21 @@
+{
+  "domain": "gvh_arfigyelo",
+  "name": "GVH Árfigyelő",
+  "codeowners": [
+    "@reczuprik"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "frontend",
+    "http",
+    "panel_custom",
+    "persistent_notification",
+    "websocket_api"
+  ],
+  "documentation": "https://github.com/reczuprik/HA-arfigyelo",
+  "integration_type": "service",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/reczuprik/HA-arfigyelo/issues",
+  "requirements": [],
+  "version": "0.5.0"
+}
