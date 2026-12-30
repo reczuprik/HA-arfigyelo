@@ -157,7 +157,7 @@ from gvh import lidl
 from datetime import datetime,timezone,timedelta
 NOW=datetime.now(timezone.utc);z=lambda d:(NOW+timedelta(days=d)).isoformat().replace('+00:00','Z')
 def cp(i,title,offer,a=False,s=-1,e=5,**k):return {'id':i,'title':title,'offerTitle':offer,'startValidityDate':z(s),'endValidityDate':z(e),'isActivated':a,'promotionId':'P'+i,'image':'https://x/point.png',**k}
-STATE={'on':set(),'login':200,'v1':False,'rotate':True,'fail':False};LOG=[]
+STATE={'v4':False,'seg':True,'on':set(),'login':200,'v1':False,'rotate':True,'fail':False};LOG=[]
 OLD=[cp('a','Pilos vaj','-20%'),cp('b','Pilos tejföl','399 Ft'),cp('c','Jutalom kávé','ingyen',pointsCost=500),cp('d','Régi','-10%',e=-.5),cp('e','Jövő heti','-10%',s=2),cp('f','Kávé 50 pontért','-50%'),cp('g','Már aktív','1+1',a=True)]
 class A:
     def __init__(s,st,b):s.status=st;s.b=b;s.content=s
@@ -169,8 +169,17 @@ class Lidl:
         LOG.append((m,u,headers.get('Authorization'),data))
         if u==lidl.AUTH:return A(STATE['login'],J.dumps({'access_token':'AT','refresh_token':'new' if STATE['rotate'] else data['refresh_token']}).encode())
         assert headers['Authorization']=='Bearer AT'
+        if u==lidl.SEGMENTS:
+            if not STATE['seg']:raise TimeoutError
+            return A(200,b'["s1",{"id":"s2"}]')
+        if '/v4/' in u:
+            if not STATE['v4']:raise TimeoutError                      # one silent address must not stop the rest
+            assert headers.get('Segment-Ids')==('s1,s2' if STATE['seg'] else None)
+            P=lambda i,**k:dict({'id':i,'title':'Kupon '+i,'discount':{'title':'-30%'},'isActivated':i in STATE['on'],'validity':{'start':z(-1),'end':z(3)}},**k)
+            return A(200,J.dumps({'sections':[{'name':'x','promotions':[P('N1'),P('N2',pointsCost=300),P('N3',isActivated=True)]}]}).encode())
         if m=='POST':
             if STATE['fail']:return A(500,b'')
+            if '/app/api/v2/' in u:assert data=='{"articleSelection":[]}' and headers['Content-Type']=='application/json'
             STATE['on'].add(u.split('/')[-2]);return A(204,b'')
         if 'promotionslist' in u:
             return A(200,J.dumps({'sections':[{'promotions':[{'promotionId':'V1','title':'Új rendszer','discount':{'title':'-30%'},'isActivated':'V1' in STATE['on'],'validity':{'start':z(-1),'end':z(3)}}]}]}).encode()) if STATE['v1'] else A(404,b'')
@@ -184,9 +193,15 @@ assert kept==[({'refresh_token':'new'},1)],kept          # the new login is stor
 assert set(r)=={'Pilos vaj','Pilos tejföl','Jutalom kávé','Kávé 50 pontért','Már aktív'} and r['Pilos vaj']['active'] and r['Jutalom kávé']['points'] and not r['Jutalom kávé']['active']
 assert not any(x in J.dumps(list(r.values())) for x in ('AT','old','new'))
 STATE.update(on=set(),v1=True);LOG.clear();go(False);assert not STATE['on'] and [m for m,*_ in LOG].count('POST')==1       # switched off: login only
-go();assert STATE['on']=={'a','b','V1'}
-STATE.update(on=set(),fail=True);LOG.clear();r=go();assert [m for m,*_ in LOG].count('POST')==4 and not [c for c in r if c['title']=='Pilos vaj'][0]['active']
-STATE.update(login=400)
+go();assert STATE['on']=={'a','b'}                          # the first list that answers is enough
+STATE.update(on=set(),fail=True);LOG.clear();r=go();assert [m for m,*_ in LOG].count('POST')==3 and not [c for c in r if c['title']=='Pilos vaj'][0]['active']
+STATE.update(on=set(),fail=False,v4=True);LOG.clear();r={c['title']:c for c in go()}
+assert STATE['on']=={'N1'} and r['Kupon N1']['active'] and r['Kupon N2']['points'] and not any('/api/v2/HU' in u for _,u,*_ in LOG),(STATE,r)
+STATE.update(on=set(),seg=False);go();assert STATE['on']=={'N1'}
+_o,lidl.LISTS=lidl.LISTS,{'v4':lidl.LISTS['v4']};STATE.update(v4=False)
+try:go();assert 0
+except ValueError as x:assert str(x)=='lists: v4 TimeoutError'
+lidl.LISTS=_o;STATE.update(login=400)
 try:go();assert 0
 except lidl.LoginNeeded:pass
 P=lambda offer,shelf=1000:lidl.new_price({'offer':offer},shelf)

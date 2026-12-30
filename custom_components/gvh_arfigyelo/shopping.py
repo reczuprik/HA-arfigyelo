@@ -191,7 +191,7 @@ class Shopping:
         same=old.get("day")==day
         # A new login file, or switching the activation on, tries again. Otherwise at most three tries a day.
         activate=self.report["settings"]["coupons"]
-        mark=hashlib.sha256(saved["refresh_token"].encode()).hexdigest()[:12]
+        mark=hashlib.sha256(saved["refresh_token"].encode()).hexdigest()[:12]+lidl.PROTOCOL
         fresh=old.get("login")!=mark
         if same and not fresh and old.get("activate")==activate and (old["state"]!="error" or old["tries"]>=3):
             return False
@@ -200,7 +200,7 @@ class Shopping:
         async def keep(token):
             nonlocal mark
             await job(save_json,path,token)
-            mark=hashlib.sha256(token["refresh_token"].encode()).hexdigest()[:12]
+            mark=hashlib.sha256(token["refresh_token"].encode()).hexdigest()[:12]+lidl.PROTOCOL
         state,found="ok",old.get("list",[]) if same else []
         try:
             found=await lidl.update(async_get_clientsession(self.hass),saved,keep,activate)
@@ -208,7 +208,8 @@ class Shopping:
             state,found="login",[]
         except (ClientError,TimeoutError,ValueError,KeyError,TypeError,AttributeError,OSError) as exc:
             state="error"
-            _LOGGER.warning("Lidl coupons could not be read: %s",type(exc).__name__)
+            # Our own ValueErrors name the step and the status, never the login.
+            _LOGGER.warning("Lidl coupons could not be read: %s",str(exc)[:200] if type(exc) is ValueError else type(exc).__name__)
         self.coupons={"day":day,"tries":(old["tries"] if same and not fresh else 0)+1,"state":state,"login":mark,"activate":activate,"list":found}
         await job(save_json,store,self.coupons)
         if state=="login":
@@ -392,7 +393,7 @@ class Shopping:
             if k in CHAINS:
                 more={x["item"]:x["actual"] for t in report.get("deals",[]) if t["chain"]==k for x in t["lines"]}
             else:
-                more={g["key"]:None for g in report.get("groups",[]) if k and g["state"]=="need"}
+                more={g["key"]:None for g in report.get("groups",[]) if k and g["state"]=="need" and g["count"]>=3}
             prefs["added"]={**({} if not k else prefs["added"]),**{a:{"qty":b} for a,b in more.items()}}
             prefs["stock"]={a:b for a,b in prefs["stock"].items() if a not in more}
         elif action=="deal" and k in DEAL and type(v) is int and (0 if k!="items" else 1)<=v<=(100 if k in ("pct","items") else 1000000):

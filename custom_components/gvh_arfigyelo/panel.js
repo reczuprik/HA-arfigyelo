@@ -204,12 +204,15 @@ class GVHHistory extends HTMLElement {
   }
   basket(){
     const a=this.a,p=this.plan,c=this.cart(),picked=new Set(p.picked);
-    const chip=g=>`<button data-pick="${g.key}" class="${g.state==='need'&&!picked.has(g.key)?'likely':''}" title="${esc(this.label(g))}" aria-pressed="${picked.has(g.key)}">${esc(this.label(g))}</button>`;
-    const often=(x,y)=>y.chance-x.chance||y.count-x.count;
-    const likely=p.groups.filter(g=>g.state!=='home'||picked.has(g.key)).sort(often),need=p.groups.filter(g=>g.state==='need'&&!picked.has(g.key));
+    // A hint only, and not from two purchases.
+    const due=g=>g.state==='need'&&g.count>=3&&!picked.has(g.key);
+    const chip=g=>`<button data-pick="${g.key}" class="${due(g)?'likely':''}" title="${esc(this.label(g))}" aria-pressed="${picked.has(g.key)}">${esc(this.label(g))}</button>`;
+    // What you buy most comes first, also when you bought it yesterday. The rest is under "All my products".
+    const often=(x,y)=>y.count-x.count||y.chance-x.chance;
+    const top=[...p.groups].sort(often).filter((g,n)=>n<30||picked.has(g.key)),need=p.groups.filter(due);
     const own=p.settings.own||[];
-    const pick=`<section><h1>${a("What do you need?","Mit veszel?")}</h1><p class="hint">${a("Tap what you need. Tap again to take it out.","Koppints arra, ami kell. Még egy koppintás kiveszi.")}</p>
-      ${likely.length?`<div class="chips">${likely.map(chip).join('')}</div>`:''}
+    const pick=`<section><h1>${a("What do you need?","Mit veszel?")}</h1><p class="hint">${a("Tap what you need. Tap again to take it out. Green border: you probably need it now.","Koppints arra, ami kell. Még egy koppintás kiveszi. Zöld keret: valószínűleg most kell.")}</p>
+      ${top.length?`<div class="chips">${top.map(chip).join('')}</div>`:''}
       <div class="minor">${need.length>1?`<button data-take="need">${a("Add all you probably need","Mind kell, ami valószínűleg fogy")} (${need.length})</button>`:''}${picked.size?`<button data-take="">${a("Empty the cart","Kosár ürítése")}</button>`:''}</div>
       <form class="adder" id="adder"><input name="item" list="catalogue" required maxlength="80" autocomplete="off" placeholder="${a("Something else: butter, eggs…","Más is kell? Vaj, tojás…")}" aria-label="${a("Item","Termék")}">
       <datalist id="catalogue">${p.catalog.items.map(i=>`<option value="${esc(a(i[3],i[2]))}">${esc(this.dept(i[1]))}</option>`).join('')}</datalist>
