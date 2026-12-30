@@ -40,6 +40,9 @@ class CartSensor(SensorEntity):
             return {}
         best = report["best"] or {"shops": [], "count": 0, "net": 0, "estimates": 0}
         trip = report["deals"][0] if report["alert"] else {"chain": None, "net": 0}
-        return {"shops": best["shops"], "items": best["count"], "saving_huf": best["net"],
+        daily = next(iter(report.get("suggestions", [])), {})
+        return {"suggested_shop": daily.get("chain"), "suggested_total_huf": daily.get("total"),
+                "suggested_saving_huf": daily.get("net"), "suggested_items": len(daily.get("lines", [])),
+                "shops": best["shops"], "items": best["count"], "saving_huf": best["net"],
                 "without_todays_price": best["estimates"], "worth_a_trip": trip["chain"],
                 "trip_saving_huf": trip["net"], "prices_are_current": report["live"]}

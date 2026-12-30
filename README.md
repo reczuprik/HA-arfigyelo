@@ -11,7 +11,7 @@ Te összerakod a kosarat, az Árfigyelő megmondja, melyik boltba menj, és menn
 
 - **Kosár:** koppints arra, ami kell, vagy írd be („2 kg sertéscomb magas”, „bio banán”, „zabital dm”). Megmutatja a legjobb boltot vagy boltokat.
 - **Ha már ott vagy:** szól, ha a kiválasztott boltban olcsó valami, amit rendszeresen veszel.
-- **Akciók:** megmutatja, ha megéri külön elmenni egy boltba. Te mondod meg, mikor éri meg: egy nagy akció, vagy több termék együtt.
+- **Akciók:** megmutatja, ha megéri külön elmenni egy boltba. Üzenet csak a listádon lévő és a fogyóban lévő termékekről jön; a határt te állítod.
 - **Minőség:** Bármilyen, Közepes, Magas vagy BIO. Az egyszerűbb fajtát nem nevezi spórolásnak.
 - **Tanul:** amit két külön napon kipipálsz, az rendszeres termék lesz.
 - Egy teendőlista és egy érzékelő. Nincs külön eszköz minden termékhez.

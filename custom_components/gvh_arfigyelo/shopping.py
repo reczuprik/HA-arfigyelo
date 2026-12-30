@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 from datetime import date, datetime, timedelta
+import csv
 import hashlib
 import json
 import logging
@@ -21,7 +22,7 @@ from homeassistant.helpers.update_coordinator import UpdateFailed
 from homeassistant.util.dt import async_get_time_zone
 from . import DOMAIN,feed
 from .prices import folded
-from .planner import plan, offers, sized_rows, CHAINS, DEAL, LABELS
+from .planner import plan, offers, sized_rows, CHAINS, DEAL, LABELS, PREFERRED
 from .matching import load_own
 from .generic import GROUPS, HUNGARIAN, ITEMS, LEVELS, find, wish
 from .loyalty import CARDS, categories, fetch as fetch_cards, with_cards
@@ -33,7 +34,7 @@ from .kifli import targets,fetch
 
 _LOGGER=logging.getLogger(__name__)
 STORE=DOMAIN+"_planner"
-DEFAULTS={"stock":{},"qty":{},"sizes":{},"travel":{},"kifli":False,"alerts":True,
+DEFAULTS={"diet":{},"shops":list(PREFERRED),"single":False,"stock":{},"qty":{},"sizes":{},"travel":{},"kifli":False,"alerts":True,
           "hidden":[],"bought":{},"paid":{},"own":[],"stop":1000,"watch":[],"level":{},"added":{},"cards":["Tesco","Auchan","Rossmann+"],"coupons":True,
           "webshop":True,"web":{},"fix":{},"deal":DEAL}
 ALL_CARDS={**CARDS,**{c:c for c in webshop.CARDS}}
@@ -87,12 +88,22 @@ def tracked(report, watch):
 
 
 def save_prices(folder, catalog, wanted):
-    """One small file per day for all tracked products. An existing file of that day stays as it is."""
+    """Merge newly watched items into today's history without replacing earlier observations."""
     path=folder/"prices"/f"{catalog.day}.csv"
+    old=[]
     if path.exists():
+        with path.open(encoding="utf-8-sig", newline="") as src:
+            reader=csv.reader(src, delimiter=";")
+            if tuple(next(reader, ())) != FIELDS:
+                return
+            old=list(reader)
+    missing=set(wanted)-{(r[5],r[1]) for r in old if len(r)==len(FIELDS)}
+    if not missing:
         return
     with csv_output(path,FIELDS) as write:
-        for key in sorted(wanted):
+        for row in old:
+            write(row)
+        for key in sorted(missing):
             if key[::-1] in catalog.offers:
                 write(catalog.offers[key[::-1]].row(catalog.day))
 
@@ -140,11 +151,23 @@ class Shopping:
             self.report=None
             persistent_notification.async_dismiss(self.hass,NOTICE)
 
+    async def load_prefs(self,upgrade=False):
+        job=self.hass.async_add_executor_job
+        saved=await job(read_json,self.config)
+        prefs={**DEFAULTS,**saved}
+        prefs["deal"]={**DEAL,**prefs["deal"]}
+        if "shops" not in saved:
+            # An update keeps every shop you had. Only a new install starts with the short list.
+            old=upgrade or await job(lambda:self.config.is_file() or (self.folder/"prices").is_dir())
+            prefs["shops"]=list(CHAINS if old else PREFERRED)
+            await job(save_json,self.config,prefs)
+        return prefs
+
     async def adopt(self,entry):
         """Take over a version 1 price sensor. Its saved CSV stays where it is."""
         async with self.lock:
             job=self.hass.async_add_executor_job
-            prefs={**DEFAULTS,**(await job(read_json,self.config))}
+            prefs=await self.load_prefs(upgrade=True)
             item={"chain":entry.data["chain"],"pid":entry.data["product_id"],"file":entry.entry_id,
                   "name":entry.title.removeprefix(entry.data["chain"]+" · ")}
             prefs["watch"]=[w for w in prefs["watch"] if (w["chain"],w["pid"])!=(item["chain"],item["pid"])]+[item]
@@ -303,8 +326,9 @@ class Shopping:
             if self.report and not force and not edit and self.report["day"]==stamp:
                 return self.report
             job=self.hass.async_add_executor_job
-            prefs={**DEFAULTS,**(await job(read_json,self.config))}
-            rows,audit,errors=await job(load_receipts,self.folder)
+            prefs=await self.load_prefs()
+            habits=[]
+            rows,audit,errors=await job(load_receipts,self.folder,habits)
             if edit:
                 self.change(prefs,edit,day,rows)
                 await job(save_json,self.config,prefs)
@@ -317,10 +341,11 @@ class Shopping:
                 pass
             current=self.gvh_day==day
             wanted=await job(targets,rows,day)
-            if prefs["kifli"] and self.kday!=day:
+            use_kifli=prefs["kifli"] and "Kifli" in prefs["shops"]
+            if use_kifli and self.kday!=day:
                 self.online=await fetch(async_get_clientsession(self.hass),wanted,day,tz)
                 self.kday=day
-            if not prefs["kifli"]:
+            if not use_kifli:
                 self.online=[]
                 self.kday=None
             card_prices=self.cards.get("prices",{}) if self.cards.get("day")==stamp else {}
@@ -336,7 +361,7 @@ class Shopping:
             web=self.web if prefs["webshop"] and self.web.get("day")==stamp else {}
             online=lambda groups:webshop.quotes(webshop.follow(web.get("auto",{}),prefs["web"],groups),prefs["web"],
                                                 web.get("prices",{}),groups,prefs["cards"])
-            report=await job(plan,rows,self.quotes,day,prefs,index,online)
+            report=await job(plan,rows,self.quotes,day,prefs,index,online,habits)
             report.update(catalog=CATALOG,audit=audit,errors=errors,settings=prefs,live=current,cards=ALL_CARDS,
                           web_count=sum("error" not in x for x in web.get("prices",{}).values()),
                           card_count=len(card_prices),coupons=coupons,
@@ -345,6 +370,9 @@ class Shopping:
                           price_count=len(self.online),wanted=len(wanted))
             if errors or not current:
                 report["alert"]=False
+                report["suggestions"]=[]
+                for trip in report["deals"]:
+                    trip["why"]=""
             self.report=report
             if current:
                 try:
@@ -368,8 +396,20 @@ class Shopping:
     def change(self, prefs, edit, day, rows):
         k,v,action=edit.get("key",""),edit["value"],edit["action"]
         known=k in LABELS or k in ITEMS or bool(KEY.fullmatch(k))
-        if action in ("kifli","alerts","coupons","webshop") and type(v) is bool:
+        if action in ("kifli","alerts","coupons","webshop","single") and type(v) is bool:
             prefs[action]=v
+        elif action=="shop" and k in CHAINS and type(v) is bool:
+            shops=[x for x in CHAINS if (v if x==k else x in prefs["shops"])]
+            if not shops:
+                raise ValueError("Select a shop")
+            prefs["shops"]=shops
+        elif action=="reset_fee" and k in CHAINS:
+            prefs["travel"]={a:b for a,b in prefs["travel"].items() if a!=k}
+        elif action=="suggest" and k in CHAINS:
+            offer=next((x for x in (self.report or {}).get("suggestions",[]) if x["chain"]==k),None)
+            if not offer:
+                raise ValueError("Refresh the list")
+            prefs["added"]={**prefs["added"],**{x["item"]:{"qty":x["requested"]} for x in offer["lines"]}}
         elif action=="travel" and k in CHAINS and type(v) is int and 0<=v<=100000:
             prefs["travel"]={**prefs["travel"],k:v}
         elif action=="stop" and type(v) is int and 0<=v<=100000:
@@ -391,12 +431,12 @@ class Shopping:
             # One tap: all bargains of one shop, or everything that you probably need. Nothing: an empty cart.
             report=self.report or {}
             if k in CHAINS:
-                more={x["item"]:x["actual"] for t in report.get("deals",[]) if t["chain"]==k for x in t["lines"]}
+                more={x["item"]:x.get("requested",x["actual"]) for t in report.get("deals",[]) if t["chain"]==k for x in t["lines"]}
             else:
                 more={g["key"]:None for g in report.get("groups",[]) if k and g["state"]=="need" and g["count"]>=3}
             prefs["added"]={**({} if not k else prefs["added"]),**{a:{"qty":b} for a,b in more.items()}}
             prefs["stock"]={a:b for a,b in prefs["stock"].items() if a not in more}
-        elif action=="deal" and k in DEAL and type(v) is int and (0 if k!="items" else 1)<=v<=(100 if k in ("pct","items") else 1000000):
+        elif action=="deal" and k in DEAL and type(v) is int and (0 if k!="items" else 1)<=v<=(100 if k in ("pct","net_pct","items") else 1000000):
             prefs["deal"]={**prefs["deal"],k:v}
         elif action=="fix" and known and isinstance(v,str):
             self.fix(prefs,k,edit.get("shop",""),v)
@@ -408,6 +448,11 @@ class Shopping:
                 self.change(prefs,{"action":"add","key":hit[0],"value":hit[1] or edit.get("qty") or 0,**more},day,rows)
             else:
                 self.change(prefs,{"action":"own","key":"own_"+uuid4().hex[:12],"value":(f"{edit['qty']:g} × " if edit.get("qty") else "")+v},day,rows)
+        elif action=="diet" and known and isinstance(v,str):
+            group=next((x for x in (self.report or {}).get("groups",[]) if x["key"]==k),{})
+            if v!="auto" and v not in group.get("variants",[]):
+                raise ValueError("Invalid dietary variant")
+            prefs["diet"]={a:b for a,b in prefs["diet"].items() if a!=k}|({k:v} if v!="auto" else {})
         elif action=="level" and k in ITEMS and type(v) is int and v in (0,1,2,3,4):
             prefs["level"]={a:b for a,b in prefs["level"].items() if a!=k}|({k:v} if v else {})
         elif action=="web" and known and type(v) is bool and webshop.ID.fullmatch(edit.get("id","")):
@@ -479,15 +524,15 @@ class Shopping:
         if last.get("day","")>str(day-timedelta(days=REPEAT_DAYS if last.get("chain")==chain else 1)):
             return
         info={"day":str(day),"chain":chain,"net_huf":trip["net"],"percent":trip["pct"],"items":len(trip["lines"]),
-              "cost_huf":trip["cost"],"products":[x["name"] for x in trip["lines"][:5]]}
+              "cost_huf":trip["cost"]+trip["fee"],"fee_huf":trip["fee"],"products":[x["name"] for x in trip["lines"][:5]]}
         names=", ".join(info["products"][:3])
         if HUNGARIAN:
             title=f"Megéri most: {chain}"
-            text=(f"{names}. {info['items']} termék, {trip['cost']} Ft. "
+            text=(f"{names}. {info['items']} termék, {info['cost_huf']} Ft. "
                   f"Ennyit spórolsz: {trip['net']} Ft. [Megnézem](/gvh-history)")
         else:
             title=f"Worth a trip: {chain}"
-            text=(f"{names}. {info['items']} products, {trip['cost']} Ft. "
+            text=(f"{names}. {info['items']} products, {info['cost_huf']} Ft. "
                   f"You save {trip['net']} Ft. [Open](/gvh-history)")
         persistent_notification.async_create(self.hass,text,title,NOTICE)
         self.hass.bus.async_fire("gvh_arfigyelo_big_shop",info)

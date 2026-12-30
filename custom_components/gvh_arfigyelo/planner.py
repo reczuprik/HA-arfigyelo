@@ -9,10 +9,11 @@ from statistics import median
 from .prices import folded
 from .matching import family, LABELS, NO_AUTO, SLOT
 from .purchases import pack
-from .generic import FOOD, GROUPS, ITEMS, group_of, habit_level, keep_days, of_offer, of_receipt, quality
+from .generic import BIO, FOOD, GROUPS, ITEMS, group_of, habit_level, keep_days, of_offer, of_receipt, quality
 from .regulars import CARE, Index, key_for, storable
 
 CHAINS = ("Lidl", "Auchan", "Tesco", "Spar", "Aldi", "Rossmann", "dm", "Kifli")
+PREFERRED = ("Lidl", "Auchan", "Aldi", "Rossmann", "dm", "Kifli")
 STOP_COST = 1000      # what one more shop is worth to you, Ft; editable
 MISSING = 1500         # a picked item that this set of shops does not have, Ft: worth one more stop
 MISS_COST = 300       # never move an item to a shop that is this much dearer, Ft
@@ -21,10 +22,39 @@ AHEAD_RATE = .88      # buy ahead only at 12% or more under your usual price
 AHEAD_SAVE = 300      # and only when it saves at least this much, Ft
 KIND = .6             # cheaper than this share of your own good price: probably a simpler kind
 CHEAP_SAVE = 100      # fresh things: at least this much, Ft
-DEAL = {"one": 1000, "pct": 25, "items": 5, "sum": 2000}   # when a trip is worth a message; editable
+DEAL = {"one": 1000, "pct": 25, "items": 5, "sum": 2000, "net_pct": 10}   # when a trip is worth a message; editable
 FADE = 60             # days; how fast old purchases lose weight
 NEED, MAYBE = .30, .15
 ORDER = list(GROUPS)
+
+
+def meat_percent(name):
+    """Require a numeric claim about meat, not a marketing adjective or fat percentage."""
+    text = folded(name)
+    hit = re.search(r"(?<![\d.,])(\d{2,3}(?:[.,]\d+)?)\s*%[- ]*(?:(?:os|es|as)\s+)?(?:[a-z]*hus)", text)
+    if not hit:
+        hit = re.search(r"hustartalom\w*[\s:]+(\d{2,3}(?:[.,]\d+)?)\s*%", text)
+    value = float(hit[1].replace(",", ".")) if hit else 0
+    return value if value <= 100 else 0
+
+
+def dietary(name):
+    text = folded(name)
+    return tuple(word for word in ("laktoz", "gluten", "cukor", "tej", "tojas")
+                 if re.search(r"\b" + word + r"[ -]*mentes", text)) + (("vegan",) if "vegan" in text else ())
+
+
+def compatible(item, quote):
+    if item.get("mixed") or item["unit"] != quote["unit"]:
+        return False
+    bio = item["level"] == 4 if item["key"] in ITEMS else bool(BIO.search(folded(item["bought"])))
+    if bool(BIO.search(folded(quote["name"]))) != bio:
+        return False
+    if dietary(quote["name"]) != item.get("diet", ()):
+        return False
+    if item.get("min_meat") and meat_percent(quote["name"]) < item["min_meat"]:
+        return False
+    return True
 
 
 def sized_rows(rows, settings, index=None):
@@ -78,13 +108,12 @@ def state_of(days, today, care=False):
     return p, "maybe" if p >= MAYBE and idle >= .25 * gap else "home"
 
 
-def standards(rows, today, settings, hits):
+def standards(rows, today, settings, hits, habits=()):
+    # Zero-cost lines record purchase dates only. They never enter a price sample.
     seen, other = defaultdict(lambda: defaultdict(list)), []
-    for d, shop, name, unit, size, q, total, pid in rows:
+    for d, shop, name, unit, size, q, total, pid in [*rows, *habits]:
         if 0 <= (today - date.fromisoformat(d)).days < 365:
             key = item_key(shop, name, unit, size, hits)
-            if key in ITEMS and {unit, ITEMS[key]["unit"]} == {"kg", "l"}:
-                unit = ITEMS[key]["unit"]        # yoghurt, cream: 1 l counts as 1 kg
             seen[key][d].append((size * q, total, shop, name, unit, size))
     for key, days in settings.get("paid", {}).items():
         # A tick teaches a new product too. The receipt of the same purchase, when it arrives, replaces it.
@@ -99,7 +128,9 @@ def standards(rows, today, settings, hits):
         exact = not generic and key not in LABELS
         dates = sorted(by_day)
         lines = [x for d in dates for x in by_day[d]]
-        shop, name, unit, size = lines[-1][2:]
+        # A row without a price only tells when you bought it: never take name, unit or size from it.
+        priced = [x for x in lines if x[1] > 0] or lines
+        shop, name, unit, size = priced[-1][2:]
         idle = (today - date.fromisoformat(dates[-1])).days
         if len(dates) < (3 if exact else 2) or idle > (120 if exact else 180) or key in settings.get("hidden", []):
             if len(dates) >= 2 and idle <= 180:
@@ -108,34 +139,51 @@ def standards(rows, today, settings, hits):
             continue
         if generic:
             group, label = generic["group"], generic["hu"]
-            units = Counter(x[4] for d in dates[-6:] for x in by_day[d])
+            days = [d for d in dates if any(x in priced for x in by_day[d])][-6:]
+            units = Counter(x[4] for d in days for x in by_day[d] if x in priced)
             unit = generic["unit"] if units[generic["unit"]] else units.most_common(1)[0][0]
-            usable = [x for x in lines if x[4] == unit]
+            usable = [x for x in priced if x[4] == unit]
             recent = [x[3] for d in [d for d in dates if any(x[4] == unit for x in by_day[d])][-6:]
                       for x in by_day[d] if x[4] == unit]
             level = settings.get("level", {}).get(key) or habit_level(recent, group, key)
             shop, name, unit, size = usable[-1][2:]
             # Compare with what you paid for this quality, not with a cheaper kind.
-            good = lambda x: quality(x[3], group, key)[0] >= level
+            def good(x):
+                grade = quality(x[3], group, key)[0]
+                return (grade == 4) == (level == 4) and grade >= level
             # The remembered product must have this quality too. If you never bought that, there is no last price.
             shop, name, unit, size = next((x[2:] for x in reversed(usable) if good(x)), ("", *usable[-1][3:]))
         else:
             label, unit = LABELS[key] if not exact else (name, unit)
             group, level, good = group_of(name + " " + label), 0, lambda x: True
+        # A single unusual purchase cannot silently replace a household restriction.
+        variants = sorted({dietary(x[3]) for x in lines if x[4] == unit and good(x)})
+        selected = settings.get("diet", {}).get(key)
+        diet = tuple(selected.split("+")) if selected else (() if selected == "" else
+                variants[0] if len(variants) == 1 else dietary(name))
+        mixed = selected is None and len(variants) > 1
+        min_meat = 0
+        if group == "cold":
+            declared = [meat_percent(x[3]) for x in lines if x[4] == unit and good(x)]
+            min_meat = max(90 if level == 3 else 70, median([v for v in declared if v][-6:] or [0]))
         samples = []
-        for d in [d for d in dates if any(x[4] == unit for x in by_day[d])][-6:]:
+        for d in dates:
             day = [x for x in by_day[d] if x[4] == unit]
-            day = [x for x in day if good(x)] or day
+            day = [x for x in day if x[1] > 0 and not mixed and dietary(x[3]) == diet and good(x)
+                   and (not min_meat or meat_percent(x[3]) >= min_meat)]
             quantity = sum(x[0] for x in day)
             if quantity:
+                shop, name, unit, size = day[-1][2:]
                 samples.append(dict(day=d, rate=round(sum(x[1] for x in day) / quantity, 4),
                                     quantity=round(quantity, 6),
                                     store=", ".join(sorted({x[2] for x in day}))))
+        samples = samples[-6:]
         if not samples:
-            continue
-        usual = median(s["quantity"] for s in samples)
+            shop = ""
+        usual = median(s["quantity"] for s in samples) if samples else median(
+            sum(x[0] for x in by_day[d] if x[4] == unit) for d in dates if any(x[4] == unit for x in by_day[d]))
         usual = ceil(usual) if unit in ("db", "roll", "pack") else round(usual, 6)
-        rates = [s["rate"] for s in samples]
+        rates = [s["rate"] for s in samples] or [0]
         # A tick on the shopping list counts as a purchase until the receipt is imported.
         ticks = [d for d in settings.get("bought", {}).get(key, []) if d <= today.isoformat()]
         when = [date.fromisoformat(d) for d in dates]
@@ -150,7 +198,8 @@ def standards(rows, today, settings, hits):
         used = sum(x[0] for d in dates if (today - date.fromisoformat(d)).days <= 180
                    for x in by_day[d] if x[4] == unit)
         result[key] = dict(
-            en=generic["en"] if generic else label, group=group, level=level, new=False,
+            en=generic["en"] if generic else label, group=group, level=level, diet=diet, min_meat=min_meat, new=not samples,
+            variants=["+".join(v) for v in variants], mixed=mixed, priced_days=len(samples),
             good=round(sorted(rates)[(len(rates) - 1) // 4], 2),
             key=key, label=label, unit=unit, exact=exact, bought=name, shop=shop, size=size,
             quantity=settings.get("qty", {}).get(key) or usual, usual=usual,
@@ -166,6 +215,7 @@ def standards(rows, today, settings, hits):
         if key not in result and key in ITEMS:
             g = ITEMS[key]
             result[key] = dict(
+                diet=dietary(g["hu"]), min_meat=(90 if settings.get("level", {}).get(key) == 3 else 70) if g["group"] == "cold" else 0,
                 key=key, label=g["hu"], en=g["en"], group=g["group"], unit=g["unit"], exact=False, new=True, good=None,
                 level=settings.get("level", {}).get(key) or (2 if g["group"] in FOOD else 1), bought=g["hu"], shop="",
                 size=g["amount"], quantity=g["amount"], usual=g["amount"], rate=0, last_rate=0, count=0, latest="",
@@ -204,8 +254,8 @@ def offers(catalog):
 
 
 def packs(quote, amount):
-    """Whole packs. Being short by up to a quarter of a pack is fine; a second pack would be waste."""
-    count = round(amount / quote["size"], 6) if quote["loose"] else max(1, ceil(amount / quote["size"] - .25))
+    """Buy enough whole packs to cover the request."""
+    count = round(amount / quote["size"], 6) if quote["loose"] else max(1, ceil(amount / quote["size"] - 1e-8))
     return count, round(count * quote["size"], 6)
 
 
@@ -216,9 +266,9 @@ def choice(quote, item):
     if quote.get("once") and count > 1:
         cost = ceil(quote["high"] + (count - 1) * quote["shelf"] - 1e-8)      # a coupon is for one pack
     # Compare per unit. A somewhat bigger pack gets used up; beyond that the extra counts as cost.
-    base = floor(min(actual, target * (3 if item["keep"] else 1.35)) * item["rate"] + 1e-6)
+    base = floor(round(min(actual, target) * item["rate"], 2))
     return dict(**quote, count=count, actual=actual, cost=cost, reference=base,
-                price=round(quote["high"] / quote["size"], 4), saving=base - cost, estimate=False,
+                price=round((cost / actual) if quote.get("once") else quote["high"] / quote["size"], 4), saving=base - cost, estimate=False,
                 over=actual > target * (3 if item["keep"] else 1.5) + 1e-6,
                 rare=bool(quote["all_shops"] and quote["shops"] / quote["all_shops"] < .5))
 
@@ -263,7 +313,11 @@ def visit_fee(shop, total, settings):
     own = settings.get("travel", {}).get(shop)
     if own is not None:
         return own
-    return 1399 if shop == "Kifli" and total <= 24000 else 0
+    if shop != "Kifli":
+        return 0
+    # The highest standard fee. Zone and bag extras are not guessed: set your own number for those.
+    small = 400 if total < 16000 else 200 if total < 20000 else 0
+    return (1399 if total <= 24000 else 0) + small
 
 
 def suits(fix, chain, name):
@@ -311,14 +365,14 @@ def cart(shops, items, settings):
         line = dict(min(options, key=lambda o: (o["cost"], o["estimate"])))
         gain = line["saving"]
         line["saving"], line["simpler"] = claim(item, line)
-        if line["chain"] == item["shop"] or item["fix"]:
-            # Same shop, higher price: inflation, not a loss caused by this plan.
-            gain, line["saving"] = max(0, gain), max(0, line["saving"])
+        if not item["new"]:
+            gain = line["saving"]
         if item["new"]:
             line["saving"] = 0           # no habit to compare with, so no claimed saving
         lines.append(dict(line, label=item["label"], item=item["key"], gain=gain, group=item["group"], en=item["en"],
                           want=item["level"], new=item["new"]))
-    stops, fee_all = [], 0
+    stops, fee_all, fee_extra = [], 0, 0
+    usual = {item["key"]: item["shop"] for item, _ in items}
     for shop in shops:
         own = sorted((x for x in lines if x["chain"] == shop), key=lambda x: (ORDER.index(x["group"]), x["label"]))
         if not own:
@@ -328,13 +382,14 @@ def cart(shops, items, settings):
             return None
         fee = visit_fee(shop, subtotal, settings)
         fee_all += fee
+        # Going to your usual shop is not an extra cost of this plan, so it does not eat the saving.
+        if any(usual[x["item"]] != shop for x in own):
+            fee_extra += fee
         stops.append(dict(chain=shop, subtotal=subtotal, fee=fee, lines=own))
     subtotal = sum(s["subtotal"] for s in stops)
     saving = sum(x["saving"] for x in lines)
     taken = {x["item"] for x in lines}
-    usual = {i["shop"] for i, _ in items if i["key"] in taken}
-    # Delivery from the shop you use anyway is part of the bill, not a loss caused by this plan.
-    net = saving - sum(s["fee"] for s in stops if s["chain"] not in usual)
+    net = saving - fee_extra
     base = subtotal + saving
     stop = settings.get("stop", STOP_COST) * sum(s != "Kifli" for s in shops)
     return dict(shops=list(shops), stops=stops, count=len(lines),
@@ -351,6 +406,8 @@ def claim(item, option):
 
     A family such as yoghurt has plain and fine ones, and the name does not tell. Far below anything
     you paid is another kind, not a saving."""
+    if item.get("mixed"):
+        return 0, False
     if item["key"] not in ITEMS or not item["good"] or option["saving"] <= 0:
         return option["saving"], False
     if option["price"] < item["good"] * KIND:
@@ -364,7 +421,7 @@ def bargains(shop, items):
     result = []
     for item, table in items:
         o = table.get(shop)
-        if not o or o["estimate"] or o["over"] or o["rare"] or item["new"] or item["until"]:
+        if len(item["history"]) < 2 or item["care"] or not o or o["estimate"] or o["over"] or o["rare"] or item["new"] or item["until"]:
             continue
         fair = item
         if item["key"] in ITEMS:
@@ -384,32 +441,73 @@ def bargains(shop, items):
     return sorted(result, key=lambda x: -x["saving"])
 
 
-def worth(lines, fee, rule):
+def worth(lines, fee, rule, single=False):
     """Your own rule: one product with a big discount, or several products together."""
     net = sum(x["saving"] for x in lines) - fee
-    one = any(x["saving"] - fee >= rule["one"] and x["pct"] >= rule["pct"] for x in lines)
-    many = len(lines) >= rule["items"] and net >= rule["sum"]
+    rule = {**DEAL, **rule}
+    one = single and any(x["saving"] - fee >= rule["one"] and
+                         (x["saving"] - fee) * 100 >= (x["cost"] + x["saving"]) * rule["pct"] for x in lines)
+    base = sum(x["cost"] + x["saving"] for x in lines)
+    many = len(lines) >= rule["items"] and net >= rule["sum"] and net > 0 and net * 100 >= base * rule["net_pct"]
     return "one" if one else "many" if many else ""
+
+
+def suggestions(items, settings, *, confirmed=False):
+    """Single-stop, current-price subsets. Never count stock-up, guessed prices or leftovers as savings."""
+    due = [(i, t) for i, t in items if i["state"] in ("need", "maybe") and not i["care"]
+           and not i["new"] and len(i["history"]) >= 2 and not i["until"]
+           and (not confirmed or i["state"] == "need" or i.get("added"))]
+    result = []
+    for shop in settings.get("shops", CHAINS):
+        lines = []
+        for i, _ in due:
+            candidates = []
+            for o in i["offers"]:
+                if o["chain"] != shop or o["over"] or o["rare"] or o["estimate"] or o["source"] == "web":
+                    continue
+                if claim(i, o)[1]:
+                    continue
+                base = floor(round(min(i["good"], i["rate"]) * i["quantity"], 2))
+                saving = base - o["cost"]
+                if saving > 0:
+                    candidates.append(dict(o, item=i["key"], label=i["label"], en=i["en"],
+                                           state=i["state"], want=i["level"], group=i["group"], requested=i["quantity"], reference=base,
+                                           saving=saving, pct=round(100 * saving / base, 1)))
+            if candidates:
+                lines.append(min(candidates, key=lambda x: (x["cost"], x["actual"])))
+        cost = sum(x["cost"] for x in lines)
+        if not lines or shop == "Kifli" and cost < KIFLI_MIN:
+            continue
+        fee = visit_fee(shop, cost, settings)
+        saving = sum(x["saving"] for x in lines)
+        if saving <= fee:
+            continue
+        result.append(dict(chain=shop, lines=lines, cost=cost, fee=fee, total=cost + fee,
+                           net=saving-fee, coverage=len(due), pct=round(100*(saving-fee)/(cost+saving), 1)))
+    return sorted(result, key=lambda t: -t["net"])
 
 
 def trips(items, settings):
     """Every shop with bargains, the ones that are worth a trip of their own first."""
     result = []
-    for shop in CHAINS:
+    for shop in settings.get("shops", CHAINS):
         if lines := bargains(shop, items):
             cost = sum(x["cost"] for x in lines)
             fee = visit_fee(shop, cost, settings)
             saving = sum(x["saving"] for x in lines)
-            why = "" if shop == "Kifli" and cost < KIFLI_MIN else worth(lines, fee, settings.get("deal") or DEAL)
+            why = "" if shop == "Kifli" and cost < KIFLI_MIN else worth(lines, fee, settings.get("deal") or DEAL, settings.get("single", False))
             result.append(dict(chain=shop, lines=lines, cost=cost, fee=fee, saving=saving, net=saving - fee,
                                pct=round((saving - fee) * 100 / (cost + saving), 1), why=why))
     return sorted(result, key=lambda t: (not t["why"], -t["net"]))
 
 
-def plan(rows, quotes, today, settings, index=None, web=None):
+def plan(rows, quotes, today, settings, index=None, web=None, habits=()):
+    shops_enabled = tuple(c for c in CHAINS if c in settings.get("shops", CHAINS))
     index = index or Index(quotes)
     rows, hits = sized_rows(rows, settings, index)
-    items, other = standards(rows, today, settings, hits)
+    # Only use a known size or an explicit user correction on uncertain receipts.
+    habits, _ = sized_rows(habits, settings)
+    items, other = standards(rows, today, settings, hits, habits)
     by_key = defaultdict(list)
     by_generic = defaultdict(list)
     for quote in quotes:
@@ -426,8 +524,7 @@ def plan(rows, quotes, today, settings, index=None, web=None):
     for item in items.values():
         below = []
         if item["key"] in ITEMS:
-            offered = [q for q in by_generic[item["key"]] if q["unit"] == item["unit"] or
-                       {q["unit"], item["unit"]} == {"kg", "l"}]
+            offered = [q for q in by_generic[item["key"]] if q["unit"] == item["unit"]]
             found = [q for q in offered if q["level"] >= item["level"]]
             below = [q for q in offered if q["level"] < item["level"]]
         elif item["exact"]:
@@ -443,10 +540,12 @@ def plan(rows, quotes, today, settings, index=None, web=None):
                 (found if quote["chosen"] or quote["level"] >= item["level"] and not cheap else below).append(quote)
         item["fix"] = fix = settings.get("fix", {}).get(item["key"])
         if fix:
-            # Your own rule: always this shop, or only this brand. Naming the product also overrules the quality level.
-            if fix["words"]:
-                found, below = found + below, []
+            # Brand and store constraints never override dietary or composition restrictions.
             found, below = ([q for q in l if suits(fix, q["chain"], q["name"])] for l in (found, below))
+        found = [q for q in found if q["chain"] in shops_enabled]
+        below.extend(q for q in found if not compatible(item, q))
+        below = [q for q in below if q["chain"] in shops_enabled and q["unit"] == item["unit"]]
+        found = [q for q in found if compatible(item, q)]
         if item["new"]:
             # Nothing to compare with yet: use the middle of today's cheapest price per shop.
             cheapest = {}
@@ -454,14 +553,14 @@ def plan(rows, quotes, today, settings, index=None, web=None):
                 if not (q["all_shops"] and q["shops"] / q["all_shops"] < .5):
                     cheapest[q["chain"]] = min(cheapest.get(q["chain"], 1e9), q["high"] / q["size"])
             item["rate"] = round(median(cheapest.values()), 4) if cheapest else 0
-        rank = lambda x: (x["over"], x["rare"], x["cost"] / x["actual"] if item["keep"] else x["cost"], x["price"], x["name"])
+        rank = lambda x: (x["over"], x["rare"], x["cost"], x["price"], x["name"])
         item["offers"] = sorted((choice(q, item) for q in found), key=rank)
         item["total_offers"] = len(item["offers"])
         # Enough to compare: the best few of every shop. The rest only makes the page slow.
         per_shop = Counter()
         item["offers"] = [o for o in item["offers"] if (per_shop.update([o["chain"]]) or per_shop[o["chain"]] <= 3)]
         item["checks"] = [c for c in sorted((choice(q, item) for q in below), key=rank)
-                          if not c["over"] and not c["rare"]][:3]
+                          if not c["rare"]][:3]
     # Two brands for one household need never count twice.
     groups, taken = [], {}
     for item in sorted(items.values(), key=lambda i: (not i.get("added"), -i["chance"], i["label"])):
@@ -473,10 +572,10 @@ def plan(rows, quotes, today, settings, index=None, web=None):
     rest = [(i, t) for i, t in groups if not i.get("added")]
     options = []
     for n in (1, 2, 3):
-        for shops in combinations(CHAINS, n) if picked else ():
+        for shops in combinations(shops_enabled, n) if picked else ():
             if (result := cart(shops, picked, settings)):
                 options.append(result)
-    options.sort(key=lambda c: (c["score"], c["total"]))
+    options.sort(key=lambda c: (len(c["missing"]), c["score"], c["total"]))
     singles = [c for c in options if len(c["shops"]) == 1]
     options = options[:4]
     for option in options + singles:
@@ -488,9 +587,22 @@ def plan(rows, quotes, today, settings, index=None, web=None):
                     extra[x["item"]] = x
         option["extras"] = sorted(extra.values(), key=lambda x: -x["saving"])[:8]
     best = options[0] if options else None
+    daily = suggestions(groups, settings)
     deals = trips(rest, settings)
+    # Rebuild totals before checking the delivery minimum, fee tiers and thresholds.
+    confirmed = suggestions(groups, settings, confirmed=True)
+    qualified = [dict(t, why="many", saving=t["net"]+t["fee"], suggested=True)
+                 for t in confirmed if worth(t["lines"], t["fee"], settings.get("deal") or DEAL)]
+    for t in deals:
+        # Legacy single-item alerts are opt-in. Extras and bulk amounts never trigger a trip.
+        t["why"] = ""
+    if settings.get("single"):
+        qualified = [dict(t, why=why, saving=t["net"]+t["fee"], suggested=True)
+                     for t in confirmed if (why := worth(t["lines"], t["fee"], settings.get("deal") or DEAL, True))]
+    if qualified:
+        deals = qualified + [d for d in deals if not any(t["chain"] == d["chain"] for t in qualified)]
     order = {"need": 0, "maybe": 1, "home": 2}
-    return dict(day=str(today),
+    return dict(day=str(today), suggestions=daily,
                 groups=sorted(items.values(), key=lambda i: (order[i["state"]], -i["chance"], i["label"])),
                 other=other, best=best, options=options, singles=singles,
                 picked=[i["key"] for i, _ in picked], deals=deals, alert=bool(deals and deals[0]["why"]), market=len(quotes),

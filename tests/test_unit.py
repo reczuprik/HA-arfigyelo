@@ -4,6 +4,11 @@ from pathlib import Path
 from datetime import date,timedelta
 sys.dont_write_bytecode=True
 pkg=types.ModuleType('gvh');pkg.__path__=[sys.argv[1]];sys.modules['gvh']=pkg
+for m,names in (('aiohttp',('ClientError','ClientTimeout')),):
+    if m not in sys.modules:
+        try:__import__(m)
+        except ImportError:
+            t=types.ModuleType(m);t.ClientError=type('ClientError',(Exception,),{});t.ClientTimeout=lambda **k:None;sys.modules[m]=t
 from gvh.regulars import *
 from gvh.planner import *
 from gvh import planner as PL
@@ -44,7 +49,8 @@ assert ix.lidl_pack('PILOS VAJ',439)['high']==459 and ix.lidl_pack('PILOS VAJ',6
 head='Dátum;Nyugtaazonosító;Termék;Mennyiség;Egységár;Tételösszeg;Pénznem;Ellenőrzés\n'
 f=Path(tempfile.mkdtemp())/'lidl.csv'
 f.write_text(head+f'2026-05-01;a;TEJ;0;300;300;Ft;Ellenőrizendő\n2021-05-01;b;TEJ;1;300;300;Ft;Ellenőrizendő\n2026-05-02;c;TEJ;-1;300;300;Ft;OK\n',encoding='utf-8-sig')
-c,L,a=import_file(f);assert (c,len(L),a['held'],a['coupon'])==('Lidl',1,1,1),(L,a)
+timing=[]
+c,L,a=import_file(f,timing);assert (c,len(L),a['held'],a['timing_only'])==('Lidl',0,2,1) and timing[0][6]==0,(L,a)
 # planner, sums by hand
 def buy(name,unit,size,qty,paid,days,shop='Rossmann'):return [[day(d),shop,name,unit,size,qty,paid,''] for d in days]
 TP='Puha 3 rétegű toalettpapír 16 tekercs'
@@ -70,10 +76,16 @@ F=buy('Natúr joghurt 1 kg','kg',1,1,1000,(1,),'Lidl')+buy('Natúr joghurt 1 kg'
 J=q('Aldi','Natúr joghurt 1 kg','kg',1,850,cat='Natúr joghurt');J['generic']='g_natur_joghurt'
 x,=plan(R+F,[Z,J],T,pick('puha'))['best']['extras'];assert (x['saving'],x['fresh'])==(150,True),x      # against 1000, not the mean; fresh is allowed
 # trips: one big discount or several together, your own numbers
-d=plan(R,[B,Z],T,{})['deals'];assert d[0]['chain']=='Aldi' and d[0]['why']=='one' and d[0]['net']==200+1200*d[0]['lines'][0]['count'] and plan(R,[B,Z],T,{})['alert']
-n=d[0]['lines'][0]['saving'];rule=lambda **k:plan(R,[B,Z],T,{'deal':{**DEAL,**k}})['deals'][0]['why']
-assert (rule(one=n),rule(one=n+1),rule(pct=38),rule(pct=39))==('one','','one','') and rule(one=n+1,items=2,sum=n+200)=='many' and rule(one=n+1,items=2,sum=n+201)=='' and rule(one=n+1,items=3,sum=1)==''
-assert plan(R,[B,Z],T,{'travel':{'Aldi':n}})['deals'][0]['why']==''
+assert not plan(R,[B,Z],T,{})['alert']
+assert not plan(R,[B,Z],T,{'single':True})['alert']  # bulk and uncertain extras excluded
+confirmed=pick('puha','g_vaj')
+def rule(**k):
+    p=plan(R,[B,Z],T,{**confirmed,'single':True,'deal':{**DEAL,**k}})
+    return p['deals'][0]['why'] if p['alert'] else ''
+assert rule(one=1200)=='one' and rule(one=1201)==''
+assert rule(pct=37)=='one' and rule(pct=38)==''  # 37.5% is below 38%
+assert rule(one=1201,items=2,sum=1400)=='many' and rule(one=1201,items=2,sum=1401)==''
+assert not plan(R,[B,Z],T,{**confirmed,'travel':{'Aldi':1200},'single':True})['alert']
 assert plan(R,[B,Z],T,pick('puha'))['deals'][0]['lines'][0]['item']=='g_vaj'                  # what you picked is not a deal any more
 # rare stores, dearer shop, stock, hidden, tick
 assert plan(R,[dict(B,shops=10)],T,pick('g_vaj'))['best']['stops'][0]['lines'][0]['estimate']
@@ -94,7 +106,7 @@ H=buy('Hummusz natúr 200 g','kg',.2,1,450,(4,),'Lidl');g={g['key']:g for g in p
 # Kifli below 12,000 is never a cart; delivery included above it
 K=buy('Házi vaj 82% 250 g','kg',.25,2,1000,(5,12,19,26,33),'Kifli')
 assert plan(K,[],T,pick('g_vaj'))['best'] is None
-K2=buy('Házi vaj 82% 250 g','kg',.25,2,13000,(5,12,19,26,33),'Kifli');b=plan(K2,[],T,pick('g_vaj'))['best'];assert (b['fee'],b['total'],b['net'])==(1399,14399,0)
+K2=buy('Házi vaj 82% 250 g','kg',.25,2,13000,(5,12,19,26,33),'Kifli');b=plan(K2,[],T,pick('g_vaj'))['best'];assert (b['fee'],b['total'],b['net'])==(1799,14799,0)
 # health product: never advised, however cheap
 V='Vitamin csepp 10 ml';assert not plan(buy(V,'l',.01,1,3000,(5,12,19,26)),[dict(q('dm',V,'l',.01,1500))],T,{})['deals']
 assert plan([],[],T,{})['best'] is None
@@ -123,11 +135,6 @@ assert quality('Mélyalmos tojás 10M','dairy','g_tojas')==(2,'mélyalmos') and 
 
 # 2.3: loyalty card prices
 import sys,types,asyncio
-for m,names in (('aiohttp',('ClientError','ClientTimeout')),):
-    if m not in sys.modules:
-        try:__import__(m)
-        except ImportError:
-            t=types.ModuleType(m);t.ClientError=type('ClientError',(Exception,),{});t.ClientTimeout=lambda **k:None;sys.modules[m]=t
 from gvh.loyalty import read,fetch,with_cards
 import json as J
 def prod(pid,shop,same=True,**p):return {'id':pid,'pricesOfChainStores':[{'name':shop,'prices':[{'type':k,'amount':v,'sameAmountEverywhere':same or k!='LOYALTY'} for k,v in p.items()]}]}
@@ -260,8 +267,63 @@ def fixed(words,shop,quotes,rows4=()):
 Q4=lambda chain,name,price:dict(chain=chain,pid=chain+name,name=name,unit='l',size=1.0,low=price,high=price,category='Növényi italok',key=None,generic='g_novenyi_ital',loose=False,level=2,why_level='',source='GVH',shops=90,all_shops=100)
 L4=[Q4('Lidl','Zabital olcsó 1 l',300),Q4('dm','Bio natúr zabital, 1 l',449),Q4('dm','Bio natúr rizsital, 1 l',400),Q4('Tesco','Zabos! zabital 1 l',999)]
 assert fixed('','',L4)==[('Lidl','Zabital olcsó 1 l',600,False)]
-assert fixed('zab','dm',L4)==[('dm','Bio natúr zabital, 1 l',898,False)]              # dearer than Lidl, still dm
+assert fixed('zab','dm',L4)[0][-1]  # no BIO substitution when a shop and brand are pinned
 assert fixed('ZABOS zab','',L4)==[('Tesco','Zabos! zabital 1 l',1998,False)]
 assert [x[0::3] for x in fixed('zabos','dm',L4)]==[('dm',True)]                       # no price: stays on the list, never another brand
 print('UNIT 0.4 OK')
 print('UNIT 0.5 OK')
+
+# 0.6: receipt evidence, unit discipline, whole packs and net-of-fee trips
+from gvh.planner import compatible, dietary, meat_percent, worth, packs, visit_fee, suggestions, plan, DEAL
+assert packs(dict(size=1,loose=False),1.01)==(2,2)
+assert packs(dict(size=3,loose=False),3)==(1,3)
+assert packs(dict(size=1,loose=True),.478)==(.478,.478)
+assert [visit_fee("Kifli",x,{}) for x in (12000,16000,20000,24000,24001)]==[1799,1599,1399,1399,0]
+assert visit_fee("Kifli",12000,{"travel":{"Kifli":0}})==0
+five=[dict(cost=3600,saving=400,pct=10) for _ in range(5)]
+assert worth(five,0,DEAL)=="many" and not worth(five,1,DEAL)
+assert not worth([dict(cost=3601,saving=400,pct=10)]*5,0,DEAL)
+assert not worth([dict(cost=100,saving=900,pct=90)]*4,0,DEAL)
+ham=dict(key="g_pulykamellsonka",level=3,unit="kg",min_meat=97)
+assert meat_percent("Hústartalom: 97%")==97
+for label in ("Pure adalékmentes","96,9% hústartalom","97% zsír","bio 99% hús"):
+    assert not compatible(ham,dict(name=label,unit="kg"))
+assert compatible(ham,dict(name="97% pulykahús",unit="kg"))
+assert not compatible(dict(ham,diet=dietary("gluténmentes")),dict(name="97% hús",unit="kg"))
+assert not compatible(ham,dict(name="97% hús",unit="l"))
+normal=dict(key="g_novenyi_ital",level=2,unit="l")
+assert not compatible(normal, L4[1]) and compatible(dict(normal,level=4),L4[1])
+rows6=[(f'2026-12-{d:02}','Lidl','Zabital 1 l','l',1,3,1500,'') for d in (1,8,15,22)]
+def check6(**settings):
+    return plan(rows6,[dict(Q4('Aldi','Zabital 3 l',1200),size=3),Q4('Tesco','Zabital 1 l',350)],
+                D8(2026,12,30),{'shops':['Aldi'],**settings})
+a6,=check6()['suggestions']
+assert a6['net']==300 and a6['total']==1200 and a6['lines'][0]['price']==400
+assert not check6(travel={'Aldi':300})['suggestions']
+assert not check6(stock={'g_novenyi_ital':'2027-01-03'})['suggestions']
+assert not check6()['alert'] and check6(deal={'items':1,'sum':300,'net_pct':20})['alert']
+assert not check6(deal={'items':1,'sum':300,'net_pct':21})['alert']
+print('UNIT 0.7 pricing OK')
+# A coupon day counts once, including when there are no clean samples.
+flagged=[list(r[:6])+[0,''] for r in rows6]
+def group7(rows,timing,**settings):
+    return plan(rows,[Q4('Aldi','Zabital 1 l',400)],D8(2026,12,30),settings,habits=timing)['groups'][0]
+g7=group7([],flagged*2)
+assert g7['count']==4 and not g7['history'] and g7['new']
+g7=group7(rows6[:2],flagged)
+assert g7['count']==4 and len(g7['history'])==2 and g7['rate']==500
+mixed7=rows6[:-1]+[(*rows6[-1][:2],'Gluténmentes zabital 1 l',*rows6[-1][3:])]
+assert group7(mixed7,[])['mixed'] and not group7(mixed7,[])['offers']
+assert len(group7(mixed7,[],diet={'g_novenyi_ital':''})['history'])==3
+assert not group7(mixed7,[],diet={'g_novenyi_ital':'gluten'})['offers']
+print('UNIT 0.7 frequency and diet OK')
+# 0.7: a purchase without a price must not take over unit or name; the usual shop's fee is not a loss
+from gvh.planner import standards, cart
+plain=[(f'2026-12-{d:02}','Lidl','Zzqx holmi','kg',.2,1,500,'') for d in (1,8,15)]
+only,=standards(plain,D8(2026,12,30),{},{},[('2026-12-22','Lidl','Zzqx holmi','pack',1,1,0,'')])[0].values()
+assert only['unit']=='kg' and len(only['history'])==3 and only['rate']==2500 and only['count']==4
+line=dict(chain='Kifli',cost=13000,saving=0,estimate=False,name='x')
+item=dict(key='k',shop='Kifli',new=False,fix=None,label='x',group='cold',en='x',level=0,rate=1,good=0)
+assert cart(('Kifli',),[(item,{'Kifli':line})],{})['net']==0
+assert cart(('Kifli',),[(dict(item,shop='Lidl'),{'Kifli':line})],{})['net']<0
+print('UNIT 0.7 review fixes OK')

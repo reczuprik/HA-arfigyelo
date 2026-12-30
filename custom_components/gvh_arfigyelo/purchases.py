@@ -55,7 +55,7 @@ def measure(chain, name, size, qty):
     return result
 
 
-def import_file(path):
+def import_file(path, habits=None):
     report = Counter()
     seen, rejects = set(), set()
     lines = []
@@ -77,6 +77,7 @@ def import_file(path):
             report["lines"] += 1
             rid = r[field]
             seen.add(rid)
+            uncertain = False
             try:
                 if chain == "Rossmann":
                     day, item, count, value = r["date"], r["item"], r["qty"], r["paid_ft"]
@@ -87,11 +88,10 @@ def import_file(path):
                     if r["Pénznem"].strip().upper() not in ("FT", "HUF"):
                         raise ValueError("Not HUF")
                 if chain == "Lidl" and not ok:
-                    # Lidl flags a receipt when its lines add up to more than was paid, i.e. a
-                    # Lidl Plus coupon was used. The export has no coupon per line, so the
-                    # shelf price is kept. The 2021 receipts are incomplete and stay out.
+                    # A receipt-level difference cannot be attributed to individual products.
+                    # Retain quantities for cadence only, never shelf prices as paid history.
                     ok = day >= "2022"
-                    report["coupon"] += ok
+                    uncertain = ok
                 if not rid or not ok:
                     rejects.add(rid)
                     report["flagged"] += 1
@@ -109,6 +109,12 @@ def import_file(path):
                 measure_info = measure(chain, name, r.get("Kiszerelés",""),float(q))
                 unit, size = measure_info or ("pack", 1)
                 pid = r.get("Termékazonosító", "") if chain == "Kifli" else ""
+                if uncertain:
+                    if habits is not None:
+                        habits.append([d,chain,name,unit,size,float(q),0,""])
+                    rejects.add(rid)
+                    report["timing_only"] += 1
+                    continue
                 lines.append([d,chain,name,unit,size,float(q),float(paid),pid])
                 report["valid"] += 1
                 if not measure_info:
@@ -119,7 +125,7 @@ def import_file(path):
     return chain, lines, dict(report)
 
 
-def load_receipts(folder):
+def load_receipts(folder, habits=None):
     seed = folder / "personal.json.gz"
     data = {}
     if seed.is_file():
@@ -132,12 +138,15 @@ def load_receipts(folder):
         if not path.is_file():
             continue
         try:
-            actual, rows, audit = import_file(path)
+            timing = []
+            actual, rows, audit = import_file(path, timing)
             if actual != chain or not rows or audit.get("invalid"):
                 raise ValueError("Check file")
-            data[chain] = {"rows": rows, "audit": audit}
+            data[chain] = {"rows": rows, "audit": audit, "habits": timing}
         except (ValueError, OSError, csv.Error):
             errors.append(path.name)
+    if habits is not None:
+        habits.extend(r for source in data.values() for r in source.get("habits", []))
     return [r for source in data.values() for r in source["rows"]], {
         k:v["audit"] for k,v in data.items()}, errors
 

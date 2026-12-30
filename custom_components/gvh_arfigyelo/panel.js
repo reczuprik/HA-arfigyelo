@@ -170,6 +170,10 @@ class GVHHistory extends HTMLElement {
       this.reloadPlan({action:b.dataset.save,key:b.dataset.key,value});
     });
     s.querySelectorAll("[data-bought]").forEach(b=>b.onchange=()=>this.reloadPlan({action:"bought",key:b.dataset.bought,shop:b.dataset.shop,value:b.checked}));
+    s.querySelectorAll("[data-suggest]").forEach(b=>b.onclick=()=>this.reloadPlan({action:"suggest",key:b.dataset.suggest,value:true}));
+    s.querySelectorAll("[data-store]").forEach(b=>b.onchange=()=>this.reloadPlan({action:"shop",key:b.dataset.store,value:b.checked}));
+    s.querySelectorAll("[data-resetfee]").forEach(b=>b.onclick=()=>this.reloadPlan({action:"reset_fee",key:b.dataset.resetfee,value:true}));
+    s.querySelectorAll("[data-diet]").forEach(b=>b.onclick=()=>this.reloadPlan({action:"diet",key:b.dataset.diet,value:b.dataset.value}));
     s.querySelectorAll("[data-card]").forEach(b=>b.onchange=()=>this.reloadPlan({action:"card",key:b.dataset.card,value:b.checked}));
     s.querySelectorAll("[data-add]").forEach(b=>b.onclick=()=>this.reloadPlan({action:"add",key:b.dataset.add,value:0}));
     this.picks(s);
@@ -217,9 +221,9 @@ class GVHHistory extends HTMLElement {
   amount(x){return x.loose||x.unit==='kg'&&x.size===1?fmt.format(x.actual)+' kg':fmt.format(x.count)+' × '+(x.unit==='pack'?this.a('pack','csomag'):fmt.format(x.size)+' '+unit(x.unit))}
   offer(x,shop){
     const a=this.a;
-    return `<div class="shopline"><div class="flex"><b>${esc(this.label(x))}</b><small>${shop?`<b>${esc(x.chain)}</b> · `:''}${x.name!==x.label?esc(x.name)+' · ':''}${this.amount(x)}</small>
+    return `<div class="shopline"><div class="flex"><b>${esc(this.label(x))}</b><small>${shop?`<b>${esc(x.chain)}</b> · `:''}${x.name!==x.label?esc(x.name)+' · ':''}${this.amount(x)} · ${ft(+x.price.toFixed(2))}/${unit(x.unit)}</small>
       ${x.fresh?`<small>${a("Fresh","Friss")}${["meat","bakery","cold"].includes(x.group)?a(", can be frozen",", lefagyasztható"):""}</small>`:''}${x.source==='web'?`<small>${a("Web shop price","Webáruházi ár. A boltban más lehet.")}</small>`:''}${x.card?`<small>${esc(x.card)}</small>`:''}</div>
-      <div class="amount"><b>${ft(x.cost)}</b><small class="sale">−${ft(x.saving)} (${x.pct}%)</small><button class="quiet" data-pick="${x.item}" data-qty="${x.actual}" aria-pressed="false">+ ${a("Cart","Kosárba")}</button></div></div>`;
+      <div class="amount"><b>${ft(x.cost)}</b><small class="sale">−${ft(x.saving)} (${x.pct}%)</small><button class="quiet" data-pick="${x.item}" data-qty="${x.requested??x.actual}" aria-pressed="false">+ ${a("Cart","Kosárba")}</button></div></div>`;
   }
   picks(root){
     root.querySelectorAll("[data-pick]").forEach(b=>b.onclick=()=>{const on=b.getAttribute("aria-pressed")!=="true";
@@ -229,6 +233,14 @@ class GVHHistory extends HTMLElement {
   }
   // A hint only, and not from two purchases.
   due(g){return g.state==='need'&&g.count>=3&&!this.plan.picked.includes(g.key)}
+  dietpick(g){
+    const a=this.a,now=this.plan.settings.diet?.[g.key],set=now!==undefined;
+    if(!g.mixed&&!set)return '';
+    const names={laktoz:'Laktózmentes',gluten:'Gluténmentes',tej:'Tejmentes',tojas:'Tojásmentes',cukor:'Cukormentes',vegan:'Vegán'};
+    const text=v=>v?v.split('+').map(k=>names[k]||k).join(' + '):a('No label','Sima');
+    const chip=(v,label)=>`<button data-diet="${esc(g.key)}" data-value="${esc(v)}" aria-pressed="${now===v}">${esc(label)}</button>`;
+    return `<div class="dietpick">${set?'':`<p class="note">${a('You bought more than one kind. Choose one to see prices.','Többfélét vettél. Válassz egyet, hogy legyen ár.')}</p>`}<div class="chips">${[...new Set([...(g.variants||[]),...(set?[now]:[])])].map(v=>chip(v,text(v))).join('')}${set?chip('auto',a('Clear','Törlés')):''}</div></div>`;
+  }
   tile(key,name,due){
     const on=this.plan.picked.includes(key);
     return `<button class="tile" data-pick="${key}" aria-pressed="${on}" title="${esc(name)}"><span>${esc(name)}${due?`<em>${this.a('running out','fogyóban')}</em>`:''}</span><i aria-hidden="true"></i></button>`;
@@ -266,7 +278,8 @@ class GVHHistory extends HTMLElement {
     const title=x=>x.shops.join(' + ');
     const row=g=>`<div class="cartline"><span>${esc(this.label(g))}</span><div class="qty">
       <button data-qtyset="${g.key}" data-to="${this.step(g,false)}" aria-label="${esc(a('Less: ','Kevesebb: ')+this.label(g))}">−</button><b>${fmt.format(g.quantity)} ${unit(g.unit)}</b>
-      <button data-qtyset="${g.key}" data-to="${this.step(g,true)}" aria-label="${esc(a('More: ','Több: ')+this.label(g))}">+</button></div></div>`;
+      <button data-qtyset="${g.key}" data-to="${this.step(g,true)}" aria-label="${esc(a('More: ','Több: ')+this.label(g))}">+</button></div></div>${this.dietpick(g)}`;
+    const hint=p.suggestions?.[0];
     const side=`<aside class="mycart" id="mycart"><h3>${a('In the cart','A kosárban')} · ${mine.length+own.length}</h3>
       ${mine.length||own.length?'':`<p class="empty">${a('Tap what you need.','Koppints arra, ami kell.')}</p>`}${mine.map(row).join('')}
       ${own.map(o=>`<div class="cartline"><label><input type="checkbox" data-own="${esc(o.uid)}" data-text="${esc(o.text)}" ${o.done?'checked':''}> ${esc(o.text)}</label><button class="quiet" data-unown="${esc(o.uid)}" aria-label="${esc(a('Delete: ','Törlés: ')+o.text)}">✕</button></div>`).join('')}
@@ -276,15 +289,16 @@ class GVHHistory extends HTMLElement {
       ${mine.length?`<button class="wide quiet" data-take="">${a('Empty the cart','Kosár ürítése')}</button>`:''}</aside>`;
     const pick=`<div class="kosar"><div class="picker">
       <input id="find" type="search" autocomplete="off" maxlength="80" placeholder="🔍 ${a('Search or new item…','Keresés vagy új tétel…')}" aria-label="${a('Search or new item','Keresés vagy új tétel')}">
+      ${hint&&!p.alert?`<button class="wide" data-nav="deals">${a("If passing by","Ha útba esik")} · ${esc(hint.chain)} · ${hint.lines.length} ${a("items","termék")} · −${ft(hint.net)} →</button>`:''}
       <div id="found" hidden></div><div id="boxes"><div class="boxes">${top.map(box).join('')}</div>
       <details id="allmine"><summary><b>${a("All my products","Minden termékem")}</b> (${p.groups.length})</summary><div class="boxes">${depts.map(box).join('')}</div></details></div></div>${side}</div>
       ${mine.length?`<button class="phonebar" data-go="mycart"><b>${a('Cart','Kosár')}: ${mine.length}</b><span>${c?esc(title(c))+' · '+ft(c.total):''} ↓</span></button>`:''}`;
     const trip=p.alert?p.deals[0]:null;
     const news=trip?`<section><div class="row"><div><b>${a("Worth a trip now","Most megéri")}: ${esc(trip.chain)}</b><small>${trip.lines.length} ${a("of your products, you save","terméked olcsó, ennyit spórolsz")}: ${ft(trip.net)}</small></div><button data-nav="deals">${a("Show","Megnézem")} →</button></div></section>`:'';
-    if(!c)return pick+news;
+    if(!c)return news+pick;
     const line=x=>`<div class="shopline">
       <input type="checkbox" data-bought="${x.item}" data-shop="${esc(x.chain)}" aria-label="${esc(a('Bought: ','Megvettem: ')+x.name)}">
-      <div class="flex"><b>${esc(x.want?this.label(x):x.name)}</b> ${x.want?`<span class="tag">${this.level(x.want)}</span>`:''}<small>${x.want&&x.name!==x.label?esc(x.name)+' · ':''}${this.amount(x)}${x.want>1&&x.why_level?' · '+esc(x.why_level):''}</small>
+      <div class="flex"><b>${esc(x.want?this.label(x):x.name)}</b> ${x.want?`<span class="tag">${this.level(x.want)}</span>`:''}<small>${x.want&&x.name!==x.label?esc(x.name)+' · ':''}${this.amount(x)}${x.unknown?"":" · "+ft(+x.price.toFixed(2))+"/"+unit(x.unit)}${x.want>1&&x.why_level?' · '+esc(x.why_level):''}</small>
       ${x.card?`<small><b>${esc(x.card)}</b> · ${a('without it','nélküle')} ${ft(Math.ceil(x.count*x.shelf))}${x.once&&x.count>1?' · '+a('counted for one pack','egy csomagra számolva'):''}</small>`:''}
       <small>${x.unknown?a("No price. This is a guess.","Nincs ára. Ez csak becslés."):x.estimate?a("Your last price","Legutóbbi árad"):x.source==='web'?a("Web shop price of today, the store can differ","Mai webáruházi ár. A boltban más lehet."):a("Price of today","Mai ár")}${x.simpler?' · '+a("Probably simpler than what you usually buy","Talán egyszerűbb, mint amit venni szoktál"):''}</small></div>
       <div class="amount"><b>${ft(x.cost)}</b>${x.saving?`<small class="${x.saving>0?'sale':''}">${x.saving>0?'−':'+'}${ft(Math.abs(x.saving))}</small>`:''}<div><button class="quiet" data-jump="${x.item}" aria-label="${esc(a('Details: ','Részletek: ')+x.label)}">${a("Change","Módosít")}</button></div></div></div>`;
@@ -292,34 +306,73 @@ class GVHHistory extends HTMLElement {
     const stop=s=>`<h2 style="margin-top:22px">${esc(s.chain)} · ${ft(s.subtotal)}${s.fee?' + '+ft(s.fee)+' '+(s.chain==='Kifli'?a('delivery','szállítás'):a('trip','út')):''}</h2>${grouped(s.lines)}`;
     const cards=[...p.options,...p.singles.filter(x=>!p.options.some(o=>title(o)===title(x)))];
     const best=title(c)===title(p.best);
-    return pick+news+`<div class="shopgrid"><section id="ticket" class="ticket">
+    return news+pick+`<div class="shopgrid"><section id="ticket" class="ticket">
        <div class="brand">${best?a('Go here','Ide menj'):a('Other choice','Másik választás')}</div>
        <h1>${esc(title(c))}</h1>
-       <div class="stats"><div><small>${a('In your cart','A kosaradban')}</small><b>${c.count} ${a('items','termék')}</b></div><div><small>${a('You pay','Ennyibe kerül')}</small><b>${ft(c.total)}</b></div><div><small>${a('You save','Ennyit spórolsz')}</small><b class="${c.net>0?'down':''}">${ft(c.net)}</b></div></div>
+       <div class="stats"><div><small>${a('In your cart','A kosaradban')}</small><b>${c.count} ${a('items','termék')}</b></div><div><small>${a('You pay','Ennyibe kerül')}</small><b>${ft(c.total)}</b></div><div><small>${c.net<0?a("Extra cost","Többletköltség"):a("You save","Ennyit spórolsz")}</small><b class="${c.net>0?'down':''}">${ft(Math.abs(c.net))}</b></div></div>
+       <small>${c.count} / ${c.count+c.missing.length} ${a("items covered","tétel elérhető")} · ${c.count-c.estimates} ${a("with current prices","mai árral")} · ${a("Fees","Díjak")} ${ft(c.fee)}</small>
        ${c.estimates?`<p class="note">${c.estimates} ${a('items have no price today. You see your last price.','terméknek nincs mai ára. Ezeknél a legutóbbi árad látszik.')}</p>`:''}
        <div class="row tripinfo"><small>${a("Tick what you bought.","Pipáld ki, amit megvettél.")}</small></div>
        ${c.stops.map(stop).join('')}
-       ${c.missing.length?`<h2 style="margin-top:22px">${a("Not in these shops","Itt nem kapható")}</h2>${c.missing.map(m=>`<div class="shopline"><div class="flex"><b>${esc(this.label(m))}</b><small>${m.fixed&&m.shop?a("Always from","Mindig innen:")+' '+esc(m.shop):m.shop?a("Usually from","Általában innen:")+' '+esc(m.shop):a("Not in these shops at this quality","Ezekben a boltokban nincs ilyen minőségben")}</small></div><button class="quiet" data-pick="${m.key}" aria-pressed="true" style="background:none;color:inherit;border-color:var(--line)">${a('Take out','Kiveszem')}</button></div>`).join('')}`:''}
+       ${c.missing.length?`<h2 style="margin-top:22px">${a("Not in these shops","Itt nem kapható")}</h2>${c.missing.map(m=>`<div class="shopline"><div class="flex"><b>${esc(this.label(m))}</b><small>${m.mixed?a("Choose the kind at the cart","Válaszd ki a fajtát a kosárnál"):m.fixed&&m.shop?a("Always from","Mindig innen:")+' '+esc(m.shop):m.shop?a("Usually from","Általában innen:")+' '+esc(m.shop):a("Not in these shops at this quality","Ezekben a boltokban nincs ilyen minőségben")}</small></div><button class="quiet" data-pick="${m.key}" aria-pressed="true" style="background:none;color:inherit;border-color:var(--line)">${a('Take out','Kiveszem')}</button></div>`).join('')}`:''}
        </section><div>
        ${c.extras.length?`<section><h2>${a('While you are there','Ha már ott vagy')}</h2><small>${a('You buy these too, and they are cheap there today.','Ezeket is szoktad venni, és most ott olcsók.')}</small>${c.extras.map(x=>this.offer(x,c.shops.length>1)).join('')}</section>`:''}
        <section><h2>${a('Where to go?','Hova menj?')}</h2><small>${a('Best first. Tap one to see its list.','Elöl a legjobb. Koppints egyre, és azt a listát látod.')}</small><div class="sidelist">
        ${cards.map(x=>`<button class="choose" aria-pressed="${title(c)===title(x)}" data-chain="${esc(title(x))}"><div><b>${esc(title(x))}</b><small>${x.count} ${a("items","termék")}${x.missing.length?' · '+x.missing.length+' '+a("missing","hiányzik"):''}</small></div>
        <div class="amount"><b>${ft(x.total)}</b><small>${x.net>0?'−'+ft(x.net):title(x)===title(p.best)?a('Best','Legjobb'):''}</small></div></button>`).join("")}</div></section></div></div>`;
   }
+  evidence(x){
+    const i=this.plan.groups.find(g=>g.key===x.item),a=this.a;
+    if(!i?.history?.length)return "";
+    const rows=[...i.history].reverse(),max=Math.max(x.price,...rows.map(r=>r.rate),1);
+    const bar=(label,price,highlight)=>`<div style="display:grid;grid-template-columns: minmax(0,1.3fr) minmax(32px,1fr) auto;gap:8px;align-items:center;margin-top:8px;font-size:12px">
+      <span>${esc(label)}</span><div style="background:var(--tint);border-radius:8px;height:7px"><div style="height:100%;border-radius:8px;width:${100*price/max}%;background:var(${highlight?'--teal':'--muted'})"></div></div>
+      <span>${ft(+price.toFixed(2))}/${unit(x.unit)}</span></div>`;
+    return `<details><summary>${a("Why this price?","Mihez hasonlítjuk?")} · ${rows.length} ${a("purchase dates","vásárlási nap")}</summary>
+      ${bar(x.chain+' · '+a('today','ma'),x.price,true)}
+      ${rows.map(h=>bar(h.day+' · '+h.store,h.rate,false)).join('')}
+      <small>${a("We use the lower of your recent median and good price. The whole pack is charged.","A közelmúlt mediánára és a kedvező árad közül az alacsonyabbal számolunk. A teljes csomagot kifizeted.")}</small></details>`;
+  }
+  daily(){
+    const a=this.a,p=this.plan,r=p.settings.deal;
+    if(!p.live||p.errors?.length)return "";
+    const baskets=p.suggestions||[];
+    const title=a("Today's shortlist","Mai ajánlat");
+    const rule=a("Trip alert","Értesítési határ")+" · "+r.items+" "+a("items","termék")+" · "+ft(r.sum)+" · "+r.net_pct+"%";
+    if(!baskets.length)return '';
+    const detail=t=>`<div class="stats">
+      <div><small>${a("To pay incl. fees","Fizetendő díjakkal")}</small><b>${ft(t.total)}</b></div>
+      <div><small>${a("Net saving","Nettó megtakarítás")}</small><b class="down">${ft(t.net)}</b></div>
+      <div><small>${a("Likely needs covered","Várható igényből")}</small><b>${t.lines.length} / ${t.coverage}</b></div></div>
+      <small>${a("Reference","Viszonyítási ár")} ${ft(t.total+t.net)} · ${a("Trip or delivery","Út vagy szállítás")} ${ft(t.fee)} · ${fmt.format(t.pct)}%</small>
+      ${t.lines.map(x=>`<div class="shopline"><div class="flex"><b>${esc(x.name.replace(/[, ]+$/g,""))}</b>
+      <small>${this.amount(x)} · ${ft(+x.price.toFixed(2))}/${unit(x.unit)} ${x.card?' · '+esc(x.card):''}</small>
+      <small>${x.state==="maybe"?a("Check at home","Ellenőrizd otthon"):a("Likely needed","Valószínűleg kell")} · ${a("Reference","Szokásos")} ${fmt.format(x.requested)} ${unit(x.unit)} · ${ft(x.reference)}</small>${this.evidence(x)}</div>
+      <div class="amount"><b>${ft(x.cost)}</b><small class="down">−${ft(x.saving)}</small></div></div>`).join("")}
+      <div class="minor"><button class="accent" data-suggest="${esc(t.chain)}">${a("Add items and optimise","Tételek hozzáadása és újratervezés")}</button></div>`;
+    const top=baskets[0];
+    return `<section class="ticket"><div class="brand">${title} · ${esc(p.day)}</div>
+      <h1>${esc(top.chain)} <span class="tag">${p.alert&&p.deals[0].chain===top.chain&&top.net===p.deals[0].net?a("Worth a trip","Megéri elindulni"):a("If passing by","Ha útba esik")}</span></h1>
+      ${detail(top)}
+      ${baskets.slice(1).map(t=>`<details><summary><b>${esc(t.chain)}</b> · ${t.lines.length} ${a("items","termék")} · −${ft(t.net)}</summary>${detail(t)}</details>`).join("")}
+      <p class="hint">${a("Only cheaper items are shown. Shops can cover different needs. Compare against your recent good prices, without giving extra packs a saving.","Az „Ellenőrizd otthon” tételek az értesítésnél nem számítanak. Csak az olcsóbb tételek szerepelnek. A boltok eltérő termékeket fedhetnek le. A korábbi kedvező áraidhoz mérünk, a többletmennyiség nem megtakarítás.")}</p>
+      <small>${rule}</small></section>`;
+  }
   deals(){
     const a=this.a,p=this.plan,rule=p.settings.deal,yes=p.deals.filter(t=>t.why),no=p.deals.filter(t=>!t.why);
     const scarce=p.groups.flatMap(i=>i.offers.filter(o=>o.rare&&!o.over&&o.saving>0&&i.good&&o.price<=i.good&&o.price>=.6*i.good)).sort((x,y)=>y.saving-x.saving).slice(0,6);
     const list=t=>`${t.fee?`<small>${a("Trip or delivery","Út vagy szállítás")}: ${ft(t.fee)}</small>`:''}${t.lines.map(x=>this.offer(x)).join('')}<div class="minor"><button class="accent" data-take="${esc(t.chain)}">${a("Put all in the cart","Mind a kosárba")}</button></div>`;
-    const field=(k,text,u)=>`<form class="minor" data-save="deal" data-key="${k}"><label>${text} <input type="number" required min="${k==='items'?1:0}" max="${k==='pct'||k==='items'?100:1000000}" value="${rule[k]}"> ${u}</label><button>${a("Save","Mentés")}</button></form>`;
-    return `<section><h1>${a("Is a trip worth it today?","Megéri ma elmenni valahova?")}</h1><p class="hint">${a("Only products that you buy regularly, compared with a good price that you already paid.","Csak olyan termékek, amiket rendszeresen veszel. Ahhoz mérve, amikor jó áron vetted.")}</p>
+    const field=(k,text,u)=>`<form class="minor" data-save="deal" data-key="${k}"><label>${text} <input type="number" required min="${k==='items'?1:0}" max="${k==='pct'||k==='net_pct'||k==='items'?100:1000000}" value="${rule[k]}"> ${u}</label><button>${a("Save","Mentés")}</button></form>`;
+    return `${this.daily()}<section><h1>${a("Is a trip worth it today?","Megéri ma elmenni valahova?")}</h1><p class="hint">${a("Only products that you buy regularly, compared with a good price that you already paid.","Csak olyan termékek, amiket rendszeresen veszel. Ahhoz mérve, amikor jó áron vetted.")}</p>
       ${yes.length?'':`<p class="note">${a("Nothing special today. You get a message when there is.","Ma nincs semmi különös. Szólok, ha lesz.")}</p>`}</section>
-      ${yes.map(t=>`<section class="ticket"><div class="brand">${t.why==='one'?a("One big discount","Egy nagy akció"):a("Many small discounts","Több kisebb akció")}</div><h1>${esc(t.chain)}</h1><p>${t.lines.length} ${a("products","termék")} · ${ft(t.cost)} · <b class="down">${a("you save","ennyit spórolsz")}: ${ft(t.net)}</b></p>${list(t)}</section>`).join('')}
+      ${yes.map(t=>`<section class="ticket"><div class="brand">${t.why==='one'?a("One big discount","Egy nagy akció"):a("Many small discounts","Több kisebb akció")}</div><h1>${esc(t.chain)}</h1><p>${t.lines.length} ${a("products","termék")} · ${ft(t.cost+t.fee)} · <b class="down">${a("you save","ennyit spórolsz")}: ${ft(t.net)}</b></p>${list(t)}</section>`).join('')}
       ${no.length?`<section><h2>${a("Only if you are going there anyway","Csak ha úgyis arra jársz")}</h2>${no.map(t=>`<details id="deal-${esc(t.chain)}"><summary><b>${esc(t.chain)}</b> <span class="badge">${t.lines.length} ${a("products","termék")} · −${ft(t.saving)}</span></summary>${list(t)}</details>`).join('')}</section>`:''}
       ${p.coupons?.length?`<section><h2>${a('Lidl coupons','Lidl kuponok')}</h2><small>${p.coupons.filter(c=>c.active).length} / ${p.coupons.length} ${a('active','aktív')}. ${a('Only a plain discount on a clearly matching product counts.','Csak az egyértelmű kedvezmény számít, ha a termék is biztosan egyezik.')}</small>${p.coupons.map(c=>`<div class="shopline"><div class="flex"><b>${esc(c.title)}</b><small>${esc(c.offer)}${c.end?' · '+a('until','eddig')+' '+esc(c.end.slice(0,10)):''}</small></div><span class="tag">${c.points?a('costs points','pontba kerül'):c.active?a('active','aktív'):a('not active','nem aktív')}</span></div>`).join('')}</section>`:''}
       ${scarce.length?`<section><h2>${a('Only in some stores','Csak néhány üzletben')}</h2><small>${a("Cheap, but in less than half of the stores. Not counted.","Olcsó, de nem minden üzletben van.")}</small>${scarce.map(o=>`<div class="shopline"><div class="flex"><b>${esc(o.chain)} · ${ft(o.high)}</b><small>${esc(o.name)}</small><small>${o.shops}/${o.all_shops} ${a("stores","üzlet")}</small></div></div>`).join("")}</section>`:''}
       <section><h2>${a("When is it worth it?","Mikor éri meg?")}</h2>
-      <div class="step">${a("One product is enough if","Egy termék is elég, ha")}</div>${field('one',a("you save at least","legalább ennyit spórolsz:"),'Ft')}${field('pct',a("and it is cheaper by at least","és legalább ennyivel olcsóbb:"),'%')}
-      <div class="step">${a("Or several products together, if","Vagy több termék együtt, ha")}</div>${field('items',a("there are at least","legalább ennyi van:"),a('products','termék'))}${field('sum',a("and you save at least","és összesen legalább ennyit spórolsz:"),'Ft')}</section>`;
+      <label><input type="checkbox" data-toggle="single" ${p.settings.single?'checked':''}> ${a("Also alert for a single large discount","Egyetlen nagy kedvezményről is kérek értesítést")}</label>
+      <div class="step">${a("Optional single-item threshold","Egytermékes határ")}</div>${field('one',a("you save at least","legalább ennyit spórolsz:"),'Ft')}${field('pct',a("and it is cheaper by at least","és legalább ennyivel olcsóbb:"),'%')}
+      <div class="step">${a("Basket after fees","Kosár a költségek levonása után")}</div>${field('items',a("there are at least","legalább ennyi van:"),a('products','termék'))}${field('sum',a("and you save at least","és összesen legalább ennyit spórolsz:"),'Ft')}${field('net_pct',a('Minimum net saving','Minimum nettó megtakarítás'),'%')}</section>`;
   }
   label(x){return this.a(x.en,x.label)||x.label}
   dept(g){return esc(this.a(this.plan.catalog.groups[g][1],this.plan.catalog.groups[g][0]))}
@@ -343,11 +396,12 @@ class GVHHistory extends HTMLElement {
       a('Open <b>Cart</b> and tap what you need.','Nyisd meg: <b>Kosár</b>. Koppints arra, ami kell.'),
       a('On the right (on a phone below) you see the cart, the shop to go to and what you pay. Change amounts with − and +.','Jobb oldalt (telefonon lent) látod a kosarat, a boltot és az árat. A mennyiséget a − és + gombbal állítod.'),
       a('Look at "While you are there". Tap + if you want something.','Nézd meg: „Ha már ott vagy”. Ha kell valami, koppints a + gombra.'),
+      a('If a product says you bought more than one kind, tap the kind you want.','Ha azt látod: „Többfélét vettél”, koppints a kívánt fajtára.'),
       a('In the shop, tick what you bought. A new product you tick on two days becomes a regular one.','A boltban pipáld ki, amit megvettél. Amit két külön napon kipipálsz, azt megjegyzi.')])
     +box(a('Deals','Akciók'),[
       a('<b>Deals</b> shows if a trip is worth it today.','Az <b>Akciók</b> megmutatja, megéri-e ma elmenni valahova.'),
       a('Press <b>Put all in the cart</b> if you want them.','Ha kellenek, nyomd meg: <b>Mind a kosárba</b>.'),
-      a('At the bottom you choose what "worth it" means for you.','Legalul te mondod meg, neked mikor éri meg.')])
+      a('Messages come only for what is on your list or running out. At the bottom you set the limit.','Üzenet csak a listádon lévő és a fogyóban lévő termékekről jön. Legalul te állítod a határt.')])
     +box(a('Something is wrong?','Valami nem jó?'),[
       a('<b>Wrong product:</b> Products, tap it, then "Find another".','<b>Rossz termék:</b> Termékek, koppints rá, majd „Keress másikat”.'),
       a('<b>Too much or too little:</b> Products, tap it, then "How much?".','<b>Túl sok vagy kevés:</b> Termékek, koppints rá, majd „Mennyi kell?”.'),
@@ -366,6 +420,8 @@ class GVHHistory extends HTMLElement {
       <span class="badge">${i.until?a("At home until ","Van itthon eddig: ")+this.date(i.until):(i.state==='need'?a("needed","kell"):i.state==='maybe'?a("maybe","talán kell"):a("not now","most nem"))} · ${best?esc(best.chain)+" · "+ft(best.cost):a("no price today","nincs mai ár")}</span>
       <small>${i.fix?`<b>${a("Always","Mindig")}: ${esc([i.fix.shop,i.fix.words].filter(Boolean).join(" · "))}</b> · `:''}${fmt.format(i.quantity)} ${unit(i.unit)}${i.latest?" · "+a("last bought","legutóbb")+" "+this.date(i.latest):""}</small></summary>
       <div class="step">${a("When do you need it?","Mikor kell?")}</div><div class="minor">${[[0,a("Now","Most")],[7,a("In a week","1 hét múlva")],[30,a("In a month","1 hónap múlva")],[90,a("In 3 months","3 hónap múlva")],[-1,a("You decide","Döntsd el te")]].map(([v,n])=>`<button data-stock="${i.key}" data-days="${v}">${n}</button>`).join("")}<button data-hide="${i.key}" data-on="1">${a("Never","Soha")}</button></div>
+      <small>${i.count} ${a("purchase days","vásárlási nap")} · ${i.history.length} ${a("recent comparable prices","összevethető ár az utóbbi vásárlásokból")}</small>
+      ${this.dietpick(i)}
       ${i.level?`<div class="step">${a("How good should it be?","Milyen minőség kell?")}</div><label class="minor">${a("At least","Legalább")} <select data-level="${i.key}">${[1,2,3,4].map(n=>`<option value="${n}" ${n===i.level?'selected':''}>${this.level(n)}</option>`).join('')}</select></label>`:''}
       <div class="step">${a("How much?","Mennyi kell?")}</div><form class="minor" data-save="qty" data-key="${i.key}"><label><input type="number" step="${['db','roll','pack'].includes(i.unit)?1:'any'}" min="0" max="1000" required value="${i.quantity}"> ${unit(i.unit)}</label><button>${a("Save","Mentés")}</button><small>${a("Usual amount","Szokásos")} · ${fmt.format(i.usual)} ${unit(i.unit)}</small></form>
       <div class="step">${a("Always the same?","Mindig ugyanaz kell?")}</div><form class="minor" data-fix="${esc(i.key)}"><label>${a("Shop","Bolt")} <select name="shop"><option value="">${a("Any","Bármelyik")}</option>${["Aldi","Auchan","dm","Kifli","Lidl","Rossmann","Spar","Tesco"].map(c=>`<option ${i.fix?.shop===c?'selected':''}>${c}</option>`).join('')}</select></label><label>${a("Brand","Márka")} <input name="words" maxlength="60" value="${esc(i.fix?.words||'')}" placeholder="${a("any","mindegy")}"></label><button>${a("Save","Mentés")}</button></form>
@@ -373,7 +429,8 @@ class GVHHistory extends HTMLElement {
       ${i.offers.length?this.offersTable(i.offers,false,i.key):'<p class="note">'+a('No matching price today.','Ma sehol nincs ára.')+'</p>'}
       <div class="step">${a("Wrong product? Find another","Nem jó termék? Keress másikat")}</div><form class="minor" data-webfind="${esc(i.key)}"><input name="query" type="search" required maxlength="120" value="${esc(i.exact?'':this.label(i))}" placeholder="${a("Product name","Terméknév")}" aria-label="${a("Product name","Terméknév")}"><button>${a("Find at Rossmann and Auchan","Keresés")}</button>
       <small>${a("Compare by hand","Vagy nyisd meg")}: <a href="https://www.arukereso.hu/CategorySearch.php?st=${encodeURIComponent(i.exact?i.bought:i.label)}" target="_blank" rel="noopener noreferrer">Árukereső</a> · <a href="https://bevasarlas.tesco.hu/groceries/hu-HU/search?query=${encodeURIComponent(i.exact?i.bought:i.label)}" target="_blank" rel="noopener noreferrer">Tesco</a></small></form><div data-webresult></div>
-      ${i.checks.length?`<p class="note">${a("Below your quality level, or so cheap that it is probably another kind. Never in the cart unless you choose it.","Ezek olcsóbbak, de lehet, hogy gyengébbek. Nem kerülnek a kosárba, csak ha te kéred.")}</p>${this.offersTable(i.checks,false,i.key)}`:''}
+      ${i.min_meat?`<p class="hint">${a("Required declared meat content","Elvárt igazolt hústartalom")} · ${fmt.format(i.min_meat)}%</p>`:''}
+      ${i.checks.length?`<p class="note">${a("Check the label. Quality, composition or price could not be matched.","Ellenőrizd a címkét. A minőség, az összetétel vagy az ár nem összevethető.")}</p>${this.offersTable(i.checks,false,i.key)}`:''}
       <details class="more" id="m-${i.key}"><summary>${a("Numbers","Számok")}</summary>
       ${i.good?`<small>${a("Good price for you: up to","Neked jó ár: legfeljebb")} <b>${ft(i.good)}/${unit(i.unit)}</b></small>`:''}
       ${i.shop==='Lidl'&&(i.unit==='pack'||p.settings.sizes[i.bought]||p.sizes[i.bought])?`<form class="minor" data-save="size" data-key="${esc(i.bought)}"><label>${a("Pack size","Kiszerelés")} <input style="width:92px" placeholder="${esc(p.sizes[i.bought]||'250 g')}" value="${esc(p.settings.sizes[i.bought]||'')}"></label><button>${a('Save','Mentés')}</button><small>${p.sizes[i.bought]?a("Matched by name and price: ","Név és ár alapján: ")+esc(p.sizes[i.bought]):a("Unknown on the receipt. Read it from the pack.","A nyugtán nincs rajta. Nézd meg a csomagon.")}</small></form>`:''}
@@ -408,9 +465,11 @@ class GVHHistory extends HTMLElement {
     <p><b>${p.coupon_state==='ok'?a('Read today','Ma beolvasva')+' · '+p.coupons.length+' '+a('coupons','kupon'):p.coupon_state==='login'?a('Login expired. Run Lidl-belepes.cmd again.','A bejelentkezés lejárt. Futtasd újra: Lidl-belepes.cmd'):p.coupon_state==='error'?a('Lidl could not be read today.','Ma nem sikerült beolvasni a Lidl kuponokat.'):a('No login yet. Run Lidl-belepes.cmd once on your PC.','Még nincs bejelentkezés. Futtasd egyszer a gépeden: Lidl-belepes.cmd')}</b></p></section>
     <section><h2>${a("Look up","Nézelődés")}</h2><div class="minor"><button data-nav="compare">${a("Price search","Árkereső")}</button><button data-nav="gvh">${a("Price history","Ártörténet")}</button><button data-nav="paid">${a("What I bought","Mit vettem eddig")}</button>${p.best?`<button id="cartCsv">${a("Save list","Lista mentése (CSV)")}</button>`:''}</div></section>
     <details class="fold" id="advanced"><summary><b>${a("Advanced","Haladó")}</b> <small>${a("You can leave this alone.","Ehhez nem kell nyúlnod.")}</small></summary>
-    <section><h2>${a("Extra trip cost","Külön út költsége")}</h2><small>${a("Fuel or delivery, added to the bill. Zero if it is on your way. Kifli empty: 1,399 Ft, free above 24,000 Ft.","Üzemanyag vagy szállítás, a számlához adva. Nulla, ha útba esik. Ha a Kiflinél üresen hagyod: 1399 Ft, 24 000 Ft felett ingyenes.")}</small>
+    <section><h2>${a("Shops in the plan","Tervezésbe bevont boltok")}</h2><div class="chips">
+    ${['Lidl','Aldi','Auchan','Rossmann','dm','Kifli','Spar','Tesco'].map(c=>`<label><input type="checkbox" data-store="${c}" ${p.settings.shops.includes(c)?'checked':''}> ${c}</label>`).join("")}</div></section>
+    <section><h2>${a("Extra trip cost","Külön út költsége")}</h2><small>${a("Fuel or delivery, added to the bill. Zero if it is on your way. Kifli is counted with the highest standard fee. Confirm the final checkout fee.","Üzemanyag vagy szállítás, a számlához adva. Nulla, ha útba esik. A Kiflinél a legmagasabb alapdíjjal számolunk. Ellenőrizd a díjat a pénztárnál.")}</small>
     <form class="minor" data-save="stop"><label for="stop">${a("What one more shop is worth to you","Ennyit ér neked, ha nem kell még egy boltba menni")}</label><input id="stop" type="number" min="0" max="100000" required value="${p.settings.stop}"> Ft <button>${a('Save','Mentés')}</button></form>
-    ${['Aldi','Auchan','dm','Kifli','Lidl','Rossmann','Spar','Tesco'].map(chain=>({chain})).map(c=>`<form class="minor" data-save="travel" data-key="${esc(c.chain)}"><label style="min-width:80px" for="cost-${esc(c.chain)}">${esc(c.chain)}</label><input id="cost-${esc(c.chain)}" type="number" min="0" max="100000" ${c.chain==='Kifli'?'placeholder="1399"':''} required value="${p.settings.travel[c.chain]??(c.chain==='Kifli'?'':0)}"> Ft <button>${a('Save','Mentés')}</button></form>`).join('')}</section>
+    ${['Aldi','Auchan','dm','Kifli','Lidl','Rossmann','Spar','Tesco'].map(chain=>({chain})).map(c=>`<form class="minor" data-save="travel" data-key="${esc(c.chain)}"><label style="min-width:80px" for="cost-${esc(c.chain)}">${esc(c.chain)}</label><input id="cost-${esc(c.chain)}" type="number" min="0" max="100000" ${c.chain==='Kifli'?'placeholder="Auto"':''} required value="${p.settings.travel[c.chain]??(c.chain==='Kifli'?'':0)}"> Ft <button>${a('Save','Mentés')}</button>${c.chain==='Kifli'?'<button type="button" data-resetfee="Kifli">Auto</button>':''}</form>`).join('')}</section>
     <section><h2>${a("Web shops","Webáruházak")} · Rossmann, Auchan</h2><p class="sub">${a("For your products that have no GVH price. Once a day Home Assistant opens at most 60 public product pages. The shops see which pages are opened and your IP address. No login, no cart, no order. A web shop price can differ from the price in the store.","Azokhoz a termékeidhez, amiknek nincs GVH ára. A Home Assistant naponta egyszer legfeljebb 60 nyilvános termékoldalt nyit meg. A boltok látják, melyik oldalakat nyitja meg, és az IP-címedet. Nincs belépés, kosár vagy rendelés. A webáruházi ár eltérhet a bolti ártól.")}</p>
     <label><input type="checkbox" data-toggle="webshop" ${p.settings.webshop?'checked':''}> ${a("Read web shop prices","Webáruházi árak beolvasása")}</label>
     <p><b>${fmt.format(p.web_count||0)} ${a("prices read today","ár beolvasva ma")}</b></p></section>
@@ -418,7 +477,7 @@ class GVHHistory extends HTMLElement {
     <p class="hint">${a("Optional. If enabled, HA requests up to 20 public Kifli product pages daily using IDs of your repeat purchases. Kifli can see those IDs and your IP address. No receipt upload, account connection or order.","Opcionális. A HA naponta legfeljebb 20 nyilvános Kifli-oldalt kér le a rendszeres vásárlások termékazonosítóival. A Kifli látja az azonosítókat és az IP-címet. Nincs nyugtafeltöltés, fiókcsatlakozás vagy rendelés.")}</p>
     <label><input type="checkbox" data-toggle="kifli" ${p.settings.kifli?'checked':''}> ${a("Allow daily product-ID lookups at Kifli","Engedélyezem a napi Kifli-lekérdezést")}</label>
     <p class="hint">${a("12,000 Ft minimum. Without this, Kifli items use your last price. If Kifli refuses the request, the count above stays 0.","Minimum 12 000 Ft. Enélkül a Kifli-tételek a legutóbbi áraddal szerepelnek. Ha a Kifli elutasítja a kérést, a fenti szám 0 marad.")}</p></section>
-    <section><h2>${a("Receipt checks","Nyugták ellenőrzése")}</h2>${Object.entries(p.audit).map(([shop,r])=>`<div class="shopline"><div><b>${esc(shop)}</b><small>${r.valid||0} / ${r.lines} ${a("lines retained","felhasznált sor")}</small><small>${r.held} / ${r.receipts} ${a("receipts held for review","kihagyott nyugta")}</small></div></div>`).join("")}
+    <section><h2>${a("Receipt checks","Nyugták ellenőrzése")}</h2>${Object.entries(p.audit).map(([shop,r])=>`<div class="shopline"><div><b>${esc(shop)}</b><small>${r.valid||0} / ${r.lines} ${a("lines retained","felhasznált sor")}</small><small>${r.timing_only?`<span>${r.timing_only} ${a("lines for frequency only","sor csak a gyakorisághoz")} · </span>`:""}${r.held} / ${r.receipts} ${a("receipts held for review","kihagyott nyugta")}</small></div></div>`).join("")}
     <p class="hint">${a("Lidl prices are before coupons, because the export has no coupon per item. Quality comes only from words in the product name: meat %, fat %, free range, GMO-free, sourdough, BIO. If the name says nothing, it counts as medium. Coupons are not in the data. Baby milk, baby food and health products are never swapped. Unknown meat percentages are never recommended.","A Lidl-árak kupon előttiek, mert az export nem mutatja tételenként a kupont. A minőség csak a terméknévből jön: hús%, zsír%, tanyasi, GMO-mentes, kovászos, BIO. Ha a név nem árul el semmit, közepesnek számít. A kuponok nincsenek az adatokban. Tápszert, bébiételt és egészségügyi terméket nem cserél másra. Ismeretlen hústartalmú terméket nem ajánl.")}</p>
     ${Object.entries(p.settings.sizes).filter(([k,v])=>v).map(([k,v])=>`<form class="minor" data-save="size" data-key="${esc(k)}">${esc(k)}<input style="width:85px" value="${esc(v)}"><button>${a("Save","Mentés")}</button></form>`).join("")}
     </section></details>`;
