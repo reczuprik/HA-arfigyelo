@@ -38,7 +38,7 @@ h1,h2,p{margin:0}h1{font-size:clamp(20px,2.4vw,27px);line-height:1.25;letter-spa
 .cartline label{display:flex;align-items:center;gap:8px}.cartline{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0 8px 6px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
 .qty{display:flex;align-items:center;gap:6px;white-space:nowrap}.qty button{width:34px;height:34px;padding:0}.qty b{min-width:58px;text-align:center;font-weight:500}
 #shopping .go{display:block;width:100%;text-align:left;margin-top:12px;background:var(--tint);border:0;padding:12px}.go strong{display:block;font-size:21px}
-.wide{width:100%;margin-top:10px}#shopping .wide.quiet{font-size:13px;border:0;color:var(--muted)}.mycart .empty{padding:14px 6px;text-align:left}
+.wide{width:100%;margin-top:10px}.picker>.wide{margin:0 0 12px}#shopping .wide.quiet{font-size:13px;border:0;color:var(--muted)}.mycart .empty{padding:14px 6px;text-align:left}
 .phonebar{display:none}
 @media(max-width:850px){.kosar{grid-template-columns:1fr}.mycart{position:static;max-height:none}
 #shopping .phonebar{display:flex;position:sticky;bottom:8px;z-index:2;width:100%;justify-content:space-between;gap:10px;margin:0 0 16px;padding:13px 16px;background:#006c62;color:#fff;border:0}}

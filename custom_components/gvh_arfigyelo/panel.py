@@ -7,7 +7,7 @@ from .series import read_dashboard
 
 from .shopping import STORE, Shopping, shopping_plan, search, tracked, web_search
 
-JS_PATH = "/gvh-arfigyelo-static/panel-0.7.0.js"
+JS_PATH = "/gvh-arfigyelo-static/panel-0.7.1.js"
 
 
 async def register(hass):
