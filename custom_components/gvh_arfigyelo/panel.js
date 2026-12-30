@@ -22,6 +22,26 @@ h1,h2,p{margin:0}h1{font-size:clamp(20px,2.4vw,27px);line-height:1.25;letter-spa
 @media(max-width:740px){main{width:94%;margin-top:14px}.grid{grid-template-columns:1fr;gap:12px}.list{max-height:130px}section{padding:15px}aside{padding:10px}.tabs button{font-size:13px;padding:9px}header{padding:0 10px}.stats{gap:8px}.stats div{min-width:78px}table,th{font-size:12px}.row{gap:8px}.stats b{font-size:16px}}
 [hidden]{display:none!important}.dept{margin:16px 0 0;font-size:12px;font-weight:700;color:var(--teal);text-transform:uppercase;letter-spacing:.5px}.tag{display:inline-block;font-size:12px;padding:1px 8px;border-radius:9px;background:var(--tint);margin-right:6px}.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.chips button{padding:5px 11px;border-radius:16px;font-size:13px}.adder{display:flex;flex-wrap:wrap;gap:8px}.adder input[name=item]{flex:1 1 190px}.adder input[name=qty]{width:96px}.shopline .quiet{padding:5px 10px;font-size:12px}.tabs{flex-wrap:wrap}.tabs button{padding:9px 11px}.tabs button[aria-pressed=true]{background:#006c62} #shopping{min-width:0}#shopping small{display:block}.shopgrid{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(240px,1fr);gap:16px;align-items:start}.ticket{border-top:4px solid var(--teal)}.shopline{display:flex;align-items:center;gap:14px;padding:14px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}.flex{flex:1;min-width:0}.amount{text-align:right;white-space:nowrap}.shopline input[type=checkbox]{width:20px;height:20px;accent-color:var(--teal)}.shopline:has(input:checked) .flex{text-decoration:line-through;opacity:.5}.shopline b{font-size:15px}.choose{width:100%;margin-top:9px;display:flex;align-items:center;justify-content:space-between;text-align:left;gap:8px}.choose[aria-pressed=true]{color:inherit;background:var(--tint);box-shadow:inset 0 0 0 2px var(--teal)}.choose b{font-size:15px}.choose small{margin-top:2px}.wrap{overflow:auto}#shopping td:nth-child(2){white-space:normal;min-width:135px;text-align:left;max-width:320px}#shopping th:nth-child(2){text-align:left}#shopping details{border-top:1px solid var(--line);padding:11px 0;margin-top:8px}#shopping summary{cursor:pointer;line-height:1.55}#shopping input[type=number]{width:95px}#shopping button{font-weight:550}.minor{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:12px 0}#shopping h2{margin-bottom:8px}a{color:var(--teal)}.filters{margin:12px 0;display:flex;gap:8px;flex-wrap:wrap}.filters input{flex:1;min-width:160px}.accent{background:#006c62;color:white;border:0}.accent:hover{background:#015950}#shopping .hint{padding:12px 0;color:var(--muted);max-width:86ch;font-size:13px}#shopping summary b{margin-right:8px}.badge{display:inline-block;font-size:12px;color:var(--teal);background:var(--tint);padding:3px 8px;border-radius:5px}.sidelist{display:grid;gap:6px}.chips button[data-pick]{padding:9px 14px;border-radius:20px;font-size:14px;max-width:min(100%,290px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.chips button[data-pick][aria-pressed=true]{background:#006c62}.chips .likely{border-color:var(--teal);border-width:2px}.shopline:last-child{padding-bottom:0}#shopping .shopgrid section{margin-bottom:12px}.flex>small{margin-top:4px}.sale{color:var(--teal);font-weight:600}.tripinfo{margin:15px 0 10px}.care{color:var(--muted);font-size:13px}
 @media(max-width:850px){.shopgrid{grid-template-columns:1fr;gap:0}.tabs{width:100%;gap:2px}.tabs button{flex-grow:1}.shopline{gap:9px}.choose{padding:9px}.shopline b{font-size:14px}#shopping .stats small{font-size:12px}.sidelist{grid-template-columns:repeat(2,minmax(0,1fr))}.choose .amount{white-space:normal}}@media(max-width:460px){.sidelist{grid-template-columns:1fr}.shopline{gap:7px}.stats div{min-width:84px}}
+.kosar{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px;align-items:start;margin-bottom:16px}
+#find{width:100%;font-size:17px;padding:13px 16px;border-radius:12px;margin-bottom:14px}
+.boxes{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.box{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:10px 8px;min-width:0}
+#shopping h3,.box h3,.mycart h3{margin:0 0 4px 6px;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px}
+#shopping .tile{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:46px;padding:5px 6px 5px 10px;border:0;border-radius:9px;background:none;color:inherit;text-align:left;font-weight:500}
+.tile span{min-width:0;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+.tile em{display:block;font-style:normal;font-size:12px;color:#d27631}
+.tile i{flex:none;width:30px;height:30px;border-radius:50%;background:var(--tint);display:grid;place-items:center;font-style:normal;font-size:19px}.tile i::before{content:"+"}
+#shopping .tile:hover{background:var(--tint)}#shopping .tile[aria-pressed=true]{background:color-mix(in srgb,var(--teal) 22%,var(--paper))}
+.tile[aria-pressed=true] i{background:var(--teal);color:#fff}.tile[aria-pressed=true] i::before{content:"✓"}
+#found{display:grid;gap:12px}#allmine{margin-top:12px}#allmine>summary{padding:12px;border:1px solid var(--line);border-radius:10px;text-align:center}#allmine .boxes{margin-top:12px}
+.mycart{position:sticky;top:10px;max-height:calc(100vh - 90px);overflow:auto}
+.cartline label{display:flex;align-items:center;gap:8px}.cartline{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0 8px 6px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.qty{display:flex;align-items:center;gap:6px;white-space:nowrap}.qty button{width:34px;height:34px;padding:0}.qty b{min-width:58px;text-align:center;font-weight:500}
+#shopping .go{display:block;width:100%;text-align:left;margin-top:12px;background:var(--tint);border:0;padding:12px}.go strong{display:block;font-size:21px}
+.wide{width:100%;margin-top:10px}#shopping .wide.quiet{font-size:13px;border:0;color:var(--muted)}.mycart .empty{padding:14px 6px;text-align:left}
+.phonebar{display:none}
+@media(max-width:850px){.kosar{grid-template-columns:1fr}.mycart{position:static;max-height:none}
+#shopping .phonebar{display:flex;position:sticky;bottom:8px;z-index:2;width:100%;justify-content:space-between;gap:10px;margin:0 0 16px;padding:13px 16px;background:#006c62;color:#fff;border:0}}
 `;
 const unit = u => esc(LANGUAGE==="hu"?({roll:"tekercs",pack:"csomag"}[u]||u):u);
 const LANGUAGE = "hu";   // always Hungarian, whatever language Home Assistant uses; "en" also works
@@ -131,6 +151,7 @@ class GVHHistory extends HTMLElement {
   showPlan(){
     if(!this.plan||this.$("shopping").hidden)return;
     const s=this.$('shopping'),a=this.a,p=this.plan;
+    const typing=this.shadowRoot.activeElement?.id==="find";
     const expanded=Array.from(s.querySelectorAll("details[open]")).map(d=>d.id).filter(Boolean);
     let warning=[];
     if(!p.live)warning.push(a('No current GVH prices. Trip alerts are paused.','Nincs mai GVH ár. Az értesítések szünetelnek.'));
@@ -151,21 +172,19 @@ class GVHHistory extends HTMLElement {
     s.querySelectorAll("[data-bought]").forEach(b=>b.onchange=()=>this.reloadPlan({action:"bought",key:b.dataset.bought,shop:b.dataset.shop,value:b.checked}));
     s.querySelectorAll("[data-card]").forEach(b=>b.onchange=()=>this.reloadPlan({action:"card",key:b.dataset.card,value:b.checked}));
     s.querySelectorAll("[data-add]").forEach(b=>b.onclick=()=>this.reloadPlan({action:"add",key:b.dataset.add,value:0}));
-    s.querySelectorAll("[data-pick]").forEach(b=>b.onclick=()=>{const on=b.getAttribute("aria-pressed")!=="true";s.querySelectorAll(`[data-pick="${b.dataset.pick}"]`).forEach(x=>x.setAttribute("aria-pressed",on));
-      this.reloadPlan(on?{action:"add",key:b.dataset.pick,value:Number(b.dataset.qty)||0}:{action:"drop",key:b.dataset.pick,value:true})});
+    this.picks(s);
     s.querySelectorAll("[data-take]").forEach(b=>b.onclick=()=>{b.disabled=true;this.reloadPlan({action:"take",key:b.dataset.take,value:true})});
     s.querySelectorAll("[data-level]").forEach(b=>b.onchange=()=>this.reloadPlan({action:"level",key:b.dataset.level,value:Number(b.value)}));
-    if(this.$("adder"))this.$("adder").onsubmit=e=>{
-      e.preventDefault();const f=new FormData(e.target),fold=x=>x.toLowerCase().normalize("NFD").replace(/[^a-z0-9%]/g,"");
-      const want=fold(f.get("item")),all=p.catalog.items;
-      const hit=all.find(i=>[i[2],i[3]].some(n=>fold(n)===want))||(want.length>3&&all.find(i=>[i[2],i[3]].some(n=>fold(n).startsWith(want))));
-      if(!hit){this.note=a("Added: ","Hozzáadva: ")+f.get("item");const q=Number(f.get("qty")),l=["","alap","közepes","magas","bio"][Number(f.get("level"))];
-        // Words like "zabital dm" are understood by Home Assistant.
-        return this.reloadPlan({action:"say",value:[f.get("item"),l].filter(Boolean).join(" "),...(q?{qty:q}:{})})}
-      const level=Number(f.get("level"));
-      this.note=a("Added: ","Hozzáadva: ")+a(hit[3],hit[2]);
-      this.reloadPlan({action:"add",key:hit[0],value:Number(f.get("qty"))||0,...(level?{level}:{})});
-    };
+    s.querySelectorAll("[data-qtyset]").forEach(b=>b.onclick=()=>{const v=Number(b.dataset.to);
+      this.reloadPlan(v>0?{action:"add",key:b.dataset.qtyset,value:v}:{action:"drop",key:b.dataset.qtyset,value:true})});
+    s.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>this.$(b.dataset.go)?.scrollIntoView({block:"start"}));
+    const find=this.$("find");
+    if(find){
+      find.value=this.query||"";this.find();
+      find.oninput=()=>{this.query=find.value;this.find()};
+      find.onkeydown=e=>{if(e.key!=="Enter")return;e.preventDefault();this.$("found").querySelector("button")?.click()};
+      if(typing){find.focus();find.setSelectionRange(find.value.length,find.value.length)}
+    }
     s.querySelectorAll("[data-fix]").forEach(b=>b.onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);this.reloadPlan({action:"fix",key:b.dataset.fix,shop:f.get("shop"),value:f.get("words").trim()})});
     s.querySelectorAll("[data-own]").forEach(b=>b.onchange=()=>this.reloadPlan({action:"own",key:b.dataset.own,value:b.dataset.text,done:b.checked}));
     s.querySelectorAll("[data-unown]").forEach(b=>b.onclick=()=>this.reloadPlan({action:"own",key:b.dataset.unown,value:""}));
@@ -202,29 +221,67 @@ class GVHHistory extends HTMLElement {
       ${x.fresh?`<small>${a("Fresh","Friss")}${["meat","bakery","cold"].includes(x.group)?a(", can be frozen",", lefagyasztható"):""}</small>`:''}${x.source==='web'?`<small>${a("Web shop price","Webáruházi ár. A boltban más lehet.")}</small>`:''}${x.card?`<small>${esc(x.card)}</small>`:''}</div>
       <div class="amount"><b>${ft(x.cost)}</b><small class="sale">−${ft(x.saving)} (${x.pct}%)</small><button class="quiet" data-pick="${x.item}" data-qty="${x.actual}" aria-pressed="false">+ ${a("Cart","Kosárba")}</button></div></div>`;
   }
+  picks(root){
+    root.querySelectorAll("[data-pick]").forEach(b=>b.onclick=()=>{const on=b.getAttribute("aria-pressed")!=="true";
+      root.querySelectorAll(`[data-pick="${b.dataset.pick}"]`).forEach(x=>x.setAttribute("aria-pressed",on));
+      if(b.closest("#found"))this.query="";
+      this.reloadPlan(on?{action:"add",key:b.dataset.pick,value:Number(b.dataset.qty)||0}:{action:"drop",key:b.dataset.pick,value:true})});
+  }
+  // A hint only, and not from two purchases.
+  due(g){return g.state==='need'&&g.count>=3&&!this.plan.picked.includes(g.key)}
+  tile(key,name,due){
+    const on=this.plan.picked.includes(key);
+    return `<button class="tile" data-pick="${key}" aria-pressed="${on}" title="${esc(name)}"><span>${esc(name)}${due?`<em>${this.a('running out','fogyóban')}</em>`:''}</span><i aria-hidden="true"></i></button>`;
+  }
+  // The list under the search box: your own products first, then the catalogue, then the typed words.
+  find(){
+    const a=this.a,p=this.plan,box=this.$("found"),text=(this.query||"").trim();
+    const fold=x=>x.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,""),words=fold(text).split(/\s+/);
+    box.hidden=!text;this.$("boxes").hidden=!!text;
+    if(!text){box.innerHTML="";return}
+    const match=n=>words.every(w=>fold(n).includes(w)),have=new Set(p.groups.map(g=>g.key));
+    const mine=p.groups.filter(g=>match(this.label(g))).sort((x,y)=>y.count-x.count).slice(0,8);
+    const other=p.catalog.items.filter(i=>!have.has(i[0])&&match(a(i[3],i[2]))).slice(0,8);
+    box.innerHTML=(mine.length?`<div class="box"><h3>${a('You bought these','Amit már vettél')}</h3>${mine.map(g=>this.tile(g.key,this.label(g),this.due(g))).join('')}</div>`:'')
+      +(other.length?`<div class="box"><h3>${a('Others','Más termékek')}</h3>${other.map(i=>this.tile(i[0],a(i[3],i[2]))).join('')}</div>`:'')
+      +`<button class="wide" id="typed">„${esc(text)}” ${a('add as typed','hozzáadása új tételként')}</button>`;
+    this.picks(box);
+    // Words like "zabital dm" are understood by Home Assistant.
+    this.$("typed").onclick=()=>{this.query="";this.reloadPlan({action:"say",value:text})};
+  }
+  // One step on the − and + buttons: a piece, or 100 g below a kilo and half a kilo above it.
+  step(g,up){
+    const q=g.quantity,d=g.unit==='kg'||g.unit==='l'?(up?q<1:q<=1)?.1:.5:1;
+    return +Math.max(0,q+(up?d:-d)).toFixed(3);
+  }
   basket(){
     const a=this.a,p=this.plan,c=this.cart(),picked=new Set(p.picked);
-    // A hint only, and not from two purchases.
-    const due=g=>g.state==='need'&&g.count>=3&&!picked.has(g.key);
-    const chip=g=>`<button data-pick="${g.key}" class="${due(g)?'likely':''}" title="${esc(this.label(g))}" aria-pressed="${picked.has(g.key)}">${esc(this.label(g))}</button>`;
-    // What you buy most comes first, also when you bought it yesterday. The rest is under "All my products".
-    const often=(x,y)=>y.count-x.count||y.chance-x.chance;
-    const top=[...p.groups].sort(often).filter((g,n)=>n<30||picked.has(g.key)),need=p.groups.filter(due);
-    const own=p.settings.own||[];
-    const pick=`<section><h1>${a("What do you need?","Mit veszel?")}</h1><p class="hint">${a("Tap what you need. Tap again to take it out. Green border: you probably need it now.","Koppints arra, ami kell. Még egy koppintás kiveszi. Zöld keret: valószínűleg most kell.")}</p>
-      ${top.length?`<div class="chips">${top.map(chip).join('')}</div>`:''}
-      <div class="minor">${need.length>1?`<button data-take="need">${a("Add all you probably need","Mind kell, ami valószínűleg fogy")} (${need.length})</button>`:''}${picked.size?`<button data-take="">${a("Empty the cart","Kosár ürítése")}</button>`:''}</div>
-      <form class="adder" id="adder"><input name="item" list="catalogue" required maxlength="80" autocomplete="off" placeholder="${a("Something else: butter, eggs…","Más is kell? Vaj, tojás…")}" aria-label="${a("Item","Termék")}">
-      <datalist id="catalogue">${p.catalog.items.map(i=>`<option value="${esc(a(i[3],i[2]))}">${esc(this.dept(i[1]))}</option>`).join('')}</datalist>
-      <input name="qty" type="number" style="min-width:118px" min="0" max="1000" step="any" placeholder="${a("Amount","Mennyiség")}" aria-label="${a("Amount","Mennyiség")}">
-      <select name="level" aria-label="${a("Quality","Minőség")}"><option value="0">${a("Usual quality","Szokásos minőség")}</option>${[1,2,3,4].map(n=>`<option value="${n}">${this.level(n)}</option>`).join('')}</select>
-      <button class="accent">${a("Add","Hozzáad")}</button></form><small id="addNote" role="status">${esc(this.note||'')}</small>
-      <details id="allmine"><summary><b>${a("All my products","Minden termékem")}</b> <small style="display:inline">${p.groups.length}</small></summary>
-      ${Object.keys(p.catalog.groups).map(g=>[g,p.groups.filter(i=>i.group===g).sort((x,y)=>this.label(x).localeCompare(this.label(y),"hu"))]).filter(([,l])=>l.length).map(([g,l])=>`<div class="dept">${this.dept(g)}</div><div class="chips">${l.map(chip).join('')}</div>`).join('')}</details>
-      ${own.length?`<div class="step">${a("Without a price","Ár nélkül")}</div>${own.map(o=>`<div class="shopline"><input type="checkbox" data-own="${esc(o.uid)}" data-text="${esc(o.text)}" ${o.done?'checked':''} aria-label="${esc(o.text)}"><div class="flex">${esc(o.text)}</div><button class="quiet" data-unown="${esc(o.uid)}">${a("Delete","Törlés")}</button></div>`).join('')}`:''}</section>`;
+    // What you buy most comes first, also when you bought it yesterday. A tap never moves a tile.
+    const often=(x,y)=>y.count-x.count||this.label(x).localeCompare(this.label(y),"hu");
+    const depts=Object.keys(p.catalog.groups).map(g=>[g,p.groups.filter(i=>i.group===g).sort(often)]).filter(([,l])=>l.length);
+    const box=([g,l])=>`<div class="box"><h3>${this.dept(g)}</h3>${l.map(x=>this.tile(x.key,this.label(x),this.due(x))).join('')}</div>`;
+    const weight=([,l])=>l.slice(0,5).reduce((n,x)=>n+x.count,0);
+    const top=depts.filter(d=>weight(d)).sort((x,y)=>weight(y)-weight(x)).slice(0,6).map(([g,l])=>[g,l.slice(0,5)]);
+    const mine=p.picked.map(k=>p.groups.find(g=>g.key===k)).filter(Boolean),need=p.groups.filter(g=>this.due(g)),own=p.settings.own||[];
+    const title=x=>x.shops.join(' + ');
+    const row=g=>`<div class="cartline"><span>${esc(this.label(g))}</span><div class="qty">
+      <button data-qtyset="${g.key}" data-to="${this.step(g,false)}" aria-label="${esc(a('Less: ','Kevesebb: ')+this.label(g))}">−</button><b>${fmt.format(g.quantity)} ${unit(g.unit)}</b>
+      <button data-qtyset="${g.key}" data-to="${this.step(g,true)}" aria-label="${esc(a('More: ','Több: ')+this.label(g))}">+</button></div></div>`;
+    const side=`<aside class="mycart" id="mycart"><h3>${a('In the cart','A kosárban')} · ${mine.length+own.length}</h3>
+      ${mine.length||own.length?'':`<p class="empty">${a('Tap what you need.','Koppints arra, ami kell.')}</p>`}${mine.map(row).join('')}
+      ${own.map(o=>`<div class="cartline"><label><input type="checkbox" data-own="${esc(o.uid)}" data-text="${esc(o.text)}" ${o.done?'checked':''}> ${esc(o.text)}</label><button class="quiet" data-unown="${esc(o.uid)}" aria-label="${esc(a('Delete: ','Törlés: ')+o.text)}">✕</button></div>`).join('')}
+      ${c?`<button class="go" data-go="ticket"><small>${a('Go here','Ide menj')}</small><strong>${esc(title(c))}</strong><small>${ft(c.total)}${c.net>0?' · '+a('you save','spórolsz')+' '+ft(c.net):''}</small></button>`
+        :mine.length?`<p class="note">${a('None of the shops has a price for these today.','Egyik boltban sincs ma áruk ezeknek.')}</p>`:''}
+      ${need.length?`<button class="wide" data-take="need">${a('Add what is running out','A fogyóban lévők is kellenek')} (${need.length})</button>`:''}
+      ${mine.length?`<button class="wide quiet" data-take="">${a('Empty the cart','Kosár ürítése')}</button>`:''}</aside>`;
+    const pick=`<div class="kosar"><div class="picker">
+      <input id="find" type="search" autocomplete="off" maxlength="80" placeholder="🔍 ${a('Search or new item…','Keresés vagy új tétel…')}" aria-label="${a('Search or new item','Keresés vagy új tétel')}">
+      <div id="found" hidden></div><div id="boxes"><div class="boxes">${top.map(box).join('')}</div>
+      <details id="allmine"><summary><b>${a("All my products","Minden termékem")}</b> (${p.groups.length})</summary><div class="boxes">${depts.map(box).join('')}</div></details></div></div>${side}</div>
+      ${mine.length?`<button class="phonebar" data-go="mycart"><b>${a('Cart','Kosár')}: ${mine.length}</b><span>${c?esc(title(c))+' · '+ft(c.total):''} ↓</span></button>`:''}`;
     const trip=p.alert?p.deals[0]:null;
     const news=trip?`<section><div class="row"><div><b>${a("Worth a trip now","Most megéri")}: ${esc(trip.chain)}</b><small>${trip.lines.length} ${a("of your products, you save","terméked olcsó, ennyit spórolsz")}: ${ft(trip.net)}</small></div><button data-nav="deals">${a("Show","Megnézem")} →</button></div></section>`:'';
-    if(!c)return pick+news+(picked.size?`<section><h2>${a("No price today","Ma nincs áruk")}</h2><p class="hint">${a("None of the shops has a price for these. They stay on your list.","Egyik boltban sincs ma áruk ezeknek. A listádon maradnak.")}</p></section>`:'');
+    if(!c)return pick+news;
     const line=x=>`<div class="shopline">
       <input type="checkbox" data-bought="${x.item}" data-shop="${esc(x.chain)}" aria-label="${esc(a('Bought: ','Megvettem: ')+x.name)}">
       <div class="flex"><b>${esc(x.want?this.label(x):x.name)}</b> ${x.want?`<span class="tag">${this.level(x.want)}</span>`:''}<small>${x.want&&x.name!==x.label?esc(x.name)+' · ':''}${this.amount(x)}${x.want>1&&x.why_level?' · '+esc(x.why_level):''}</small>
@@ -233,7 +290,6 @@ class GVHHistory extends HTMLElement {
       <div class="amount"><b>${ft(x.cost)}</b>${x.saving?`<small class="${x.saving>0?'sale':''}">${x.saving>0?'−':'+'}${ft(Math.abs(x.saving))}</small>`:''}<div><button class="quiet" data-jump="${x.item}" aria-label="${esc(a('Details: ','Részletek: ')+x.label)}">${a("Change","Módosít")}</button></div></div></div>`;
     const grouped=rows=>Object.keys(p.catalog.groups).map(g=>[g,rows.filter(x=>x.group===g)]).filter(([,l])=>l.length).map(([g,l])=>`<div class="dept">${this.dept(g)}</div>${l.map(line).join('')}`).join('');
     const stop=s=>`<h2 style="margin-top:22px">${esc(s.chain)} · ${ft(s.subtotal)}${s.fee?' + '+ft(s.fee)+' '+(s.chain==='Kifli'?a('delivery','szállítás'):a('trip','út')):''}</h2>${grouped(s.lines)}`;
-    const title=x=>x.shops.join(' + ');
     const cards=[...p.options,...p.singles.filter(x=>!p.options.some(o=>title(o)===title(x)))];
     const best=title(c)===title(p.best);
     return pick+news+`<div class="shopgrid"><section id="ticket" class="ticket">
@@ -285,7 +341,7 @@ class GVHHistory extends HTMLElement {
     const a=this.a,box=(h,l)=>`<section><h2>${h}</h2><ol class="help">${l.map(x=>`<li>${x}</li>`).join('')}</ol></section>`;
     return box(a('How to shop','Így vásárolj'),[
       a('Open <b>Cart</b> and tap what you need.','Nyisd meg: <b>Kosár</b>. Koppints arra, ami kell.'),
-      a('Below you see which shop to go to and what you pay.','Lejjebb látod, melyik boltba menj, és mennyi lesz.'),
+      a('On the right (on a phone below) you see the cart, the shop to go to and what you pay. Change amounts with − and +.','Jobb oldalt (telefonon lent) látod a kosarat, a boltot és az árat. A mennyiséget a − és + gombbal állítod.'),
       a('Look at "While you are there". Tap + if you want something.','Nézd meg: „Ha már ott vagy”. Ha kell valami, koppints a + gombra.'),
       a('In the shop, tick what you bought. A new product you tick on two days becomes a regular one.','A boltban pipáld ki, amit megvettél. Amit két külön napon kipipálsz, azt megjegyzi.')])
     +box(a('Deals','Akciók'),[
