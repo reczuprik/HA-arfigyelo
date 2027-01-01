@@ -170,7 +170,7 @@ def standards(rows, today, settings, hits, habits=()):
         for d in dates:
             day = [x for x in by_day[d] if x[4] == unit]
             day = [x for x in day if x[1] > 0 and not mixed and dietary(x[3]) == diet and good(x)
-                   and (not min_meat or meat_percent(x[3]) >= min_meat)]
+                   and (not min_meat or not meat_percent(x[3]) or meat_percent(x[3]) >= min_meat)]
             quantity = sum(x[0] for x in day)
             if quantity:
                 shop, name, unit, size = day[-1][2:]
@@ -219,6 +219,14 @@ def standards(rows, today, settings, hits, habits=()):
                 key=key, label=g["hu"], en=g["en"], group=g["group"], unit=g["unit"], exact=False, new=True, good=None,
                 level=settings.get("level", {}).get(key) or (2 if g["group"] in FOOD else 1), bought=g["hu"], shop="",
                 size=g["amount"], quantity=g["amount"], usual=g["amount"], rate=0, last_rate=0, count=0, latest="",
+                history=[], gap=0, chance=1, until=None, care=False, daily=0, keep=0, offers=[], checks=[])
+        elif key not in result and key in settings.get("pins", {}):
+            pin = settings["pins"][key]
+            result[key] = dict(
+                diet=dietary(pin["name"]), min_meat=0, key=key, label=pin["name"], en=pin["name"], unit=pin["unit"],
+                group=group_of(pin["name"]), exact=True, new=True, good=None, level=0, bought=pin["name"],
+                shop=pin["chain"], size=pin["size"], quantity=pin["size"], usual=pin["size"],
+                rate=pin["price"] / pin["size"], last_rate=pin["price"] / pin["size"], count=0, latest="",
                 history=[], gap=0, chance=1, until=None, care=False, daily=0, keep=0, offers=[], checks=[])
         if key in result:
             result[key].update(state="need", asked=True, until=None, added=True)
@@ -342,7 +350,8 @@ def best_offers(item):
         if item["shop"] in CHAINS and not item["new"] and suits(fix, item["shop"], item["bought"]):
             table.setdefault(item["shop"], remembered(item))
         if fix["shop"]:
-            table.setdefault(fix["shop"], unpriced(item))
+            # A picked product remembers its price, so it is an old price and not a guess.
+            table.setdefault(fix["shop"], dict(unpriced(item), unknown=not item.get("pinned")))
         return table
     for o in item["offers"]:
         if not o["over"] and not o["rare"]:
@@ -523,7 +532,12 @@ def plan(rows, quotes, today, settings, index=None, web=None, habits=()):
         online[quote["follow"]].append(quote)
     for item in items.values():
         below = []
-        if item["key"] in ITEMS:
+        pin = settings.get("pins", {}).get(item["key"])
+        if pin:
+            # You chose this very product: no other one, and no label rule may hide it.
+            found = [q for q in quotes if (q["chain"], q["pid"]) == (pin["chain"], pin["pid"])]
+            item["unit"] = found[0]["unit"] if found else pin["unit"]
+        elif item["key"] in ITEMS:
             offered = [q for q in by_generic[item["key"]] if q["unit"] == item["unit"]]
             found = [q for q in offered if q["level"] >= item["level"]]
             below = [q for q in offered if q["level"] < item["level"]]
@@ -532,21 +546,22 @@ def plan(rows, quotes, today, settings, index=None, web=None, habits=()):
             found = [hit] if hit else index.exact(item["bought"], item["unit"], item["size"]) + by_key[item["key"]]
         else:
             found = [q for q in by_key[item["key"]] if q["unit"] == item["unit"]]
-        for quote in online[item["key"]]:
+        for quote in [] if pin else online[item["key"]]:
             if not any((q["chain"], q["pid"]) == (quote["chain"], quote["pid"]) for q in found):
                 # Far cheaper than what you usually pay is another class of product (plain or fine chocolate),
                 # not a saving. The name does not tell, so you decide.
                 cheap = item["key"] in ITEMS and quote["high"] / quote["size"] < item["rate"] * .6
                 (found if quote["chosen"] or quote["level"] >= item["level"] and not cheap else below).append(quote)
-        item["fix"] = fix = settings.get("fix", {}).get(item["key"])
+        item["pinned"] = bool(pin)
+        item["fix"] = fix = {"shop": pin["chain"], "words": ""} if pin else settings.get("fix", {}).get(item["key"])
         if fix:
             # Brand and store constraints never override dietary or composition restrictions.
             found, below = ([q for q in l if suits(fix, q["chain"], q["name"])] for l in (found, below))
         found = [q for q in found if q["chain"] in shops_enabled]
         below.extend(q for q in found if not compatible(item, q))
         below = [q for q in below if q["chain"] in shops_enabled and q["unit"] == item["unit"]]
-        found = [q for q in found if compatible(item, q)]
-        if item["new"]:
+        found = [q for q in found if pin or compatible(item, q)]
+        if item["new"] and not pin:
             # Nothing to compare with yet: use the middle of today's cheapest price per shop.
             cheapest = {}
             for q in found:

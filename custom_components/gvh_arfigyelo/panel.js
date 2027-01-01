@@ -5,43 +5,50 @@ const day = d => Date.parse(d + "T00:00:00Z") / 86400000;
 const fmt = new Intl.NumberFormat("hu-HU", {maximumFractionDigits:4});
 const ft = v => fmt.format(v) + " Ft";
 const css = `
-:host{display:block;height:100%;overflow:auto;background:var(--primary-background-color,#f3f6f7);color:var(--primary-text-color,#172f39);font:14px/1.48 var(--paper-font-body1_-_font-family,system-ui,sans-serif);--line:var(--divider-color,#dce4e7);--muted:var(--secondary-text-color,#586b77);--paper:var(--card-background-color,#fff);--teal:#007b72;--blue:#5782c6;--tint:color-mix(in srgb,var(--teal) 10%,var(--paper));font-variant-numeric:tabular-nums}
-*{box-sizing:border-box} @media(prefers-color-scheme:dark){:host{--teal:#27b4a1;--blue:#97abf0}}
+:host{display:block;height:100%;overflow:auto;background:var(--primary-background-color,#fafafa);color:var(--primary-text-color,#212121);font:14px/1.48 var(--ha-font-family-body,var(--paper-font-body1_-_font-family,system-ui,sans-serif));--line:var(--divider-color,#e0e0e0);--muted:var(--secondary-text-color,#727272);--paper:var(--ha-card-background,var(--card-background-color,#fff));--teal:var(--primary-color,#03a9f4);--on:var(--text-primary-color,#fff);--blue:var(--accent-color,#ff9800);--alert:var(--warning-color,#ffa600);--tint:color-mix(in srgb,var(--teal) 12%,var(--paper));--round:var(--ha-card-border-radius,16px);font-variant-numeric:tabular-nums}
+*{box-sizing:border-box}
 header,nav,.row,.tabs,.stats,.legend{display:flex;align-items:center;gap:12px}
-header{height:60px;padding:0 20px;background:var(--paper);border-bottom:1px solid var(--line);font-size:18px;font-weight:650}
+header{height:var(--header-height,56px);padding:0 20px;background:var(--app-header-background-color,var(--paper));color:var(--app-header-text-color,inherit);border-bottom:1px solid var(--line);font-size:18px;font-weight:650}
 main{width:min(1150px,96%);margin:24px auto 60px}nav{justify-content:space-between;margin-bottom:18px;flex-wrap:wrap}
 button,input,select{font:inherit;color:inherit;padding:9px 13px;border:1px solid var(--line);border-radius:9px;background:var(--paper);max-width:100%}button,select{cursor:pointer}button:hover{background:var(--tint)}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--teal)}
-button[aria-pressed=true]{background:var(--teal);color:white;border-color:transparent}.tabs{gap:4px;padding:4px;background:var(--paper);border:1px solid var(--line);border-radius:12px}.tabs button{border:0;font-weight:600}.step{font-weight:650;margin:16px 0 4px}.help{margin:10px 0 0;padding-left:22px}.help li{margin:8px 0;font-size:16px}details.more{border:0;margin-top:12px}.fold>summary{padding:14px 0;cursor:pointer}
+button[aria-pressed=true]{background:var(--teal);color:var(--on);border-color:transparent}.tabs{gap:4px;padding:4px;background:var(--paper);border:1px solid var(--line);border-radius:999px}.tabs button{border:0;border-radius:999px;font-weight:600}.step{font-weight:650;margin:16px 0 4px}.help{margin:10px 0 0;padding-left:22px}.help li{margin:8px 0;font-size:16px}details.more{border:0;margin-top:12px}.fold>summary{padding:14px 0;cursor:pointer}
 #menu{font-size:20px;padding:4px 9px;border:0}#refresh{margin-left:auto;font-size:13px;font-weight:500}
-section,aside{border-radius:16px;border:1px solid var(--line);background:var(--paper);min-width:0}section{padding:22px;margin-bottom:16px}aside{padding:14px;align-self:start}aside input{width:100%;margin-bottom:10px}
+section,aside{border-radius:var(--round);border:1px solid var(--line);background:var(--paper);min-width:0}section{padding:22px;margin-bottom:16px}aside{padding:14px;align-self:start}aside input{width:100%;margin-bottom:10px}
 .grid{display:grid;grid-template-columns: minmax(210px,27%) minmax(0,1fr);gap:18px}.list{max-height:66vh;overflow:auto}.list button{display:block;text-align:left;width:100%;font-size:14px;padding:12px;border:0;overflow-wrap:anywhere;border-bottom:1px solid var(--line);border-radius:0}
 .list button[aria-pressed=true]{background:var(--tint);color:inherit;border-left:3px solid var(--teal);border-radius:7px}.list small{color:var(--teal);font-size:12px;font-weight:bold;display:block;margin-bottom:3px}
 h1,h2,p{margin:0}h1{font-size:clamp(20px,2.4vw,27px);line-height:1.25;letter-spacing:-.4px;margin:6px 0;overflow-wrap:anywhere}h2{font-size:17px;font-weight:650}.sub,small,th{color:var(--muted);font-size:13px}.brand{font-weight:700;color:var(--teal);letter-spacing:.7px;font-size:12px;text-transform:uppercase}
-.row{justify-content:space-between;flex-wrap:wrap}.stats{padding:18px 0;margin:20px 0;border-block:1px solid var(--line);flex-wrap:wrap}.stats div{flex:1;min-width:90px}.stats b{font-size:clamp(17px,2vw,24px);display:block;letter-spacing:-.4px}.down{color:var(--teal)}.up{color:#d27631}
+.row{justify-content:space-between;flex-wrap:wrap}.stats{padding:18px 0;margin:20px 0;border-block:1px solid var(--line);flex-wrap:wrap}.stats div{flex:1;min-width:90px}.stats b{font-size:clamp(17px,2vw,24px);display:block;letter-spacing:-.4px}.down{color:var(--teal)}.up{color:var(--alert)}
 .legend{gap:16px;font-size:12px;color:var(--muted);flex-wrap:wrap;margin:15px 0 0}.dot{display:inline-block;width:10px;height:10px;background:var(--teal);border-radius:50%;margin-right:6px}.dot.hi{background:var(--blue)}.plot{width:100%;margin-top:8px;display:block}.note{font-size:13px;background:var(--tint);padding:11px 14px;border-radius:9px;margin:10px 0 0}.empty{padding:28px 10px;text-align:center;color:var(--muted)}table{border-collapse:collapse;width:100%;font-size:13px}td,th{text-align:right;padding:10px 5px;border-bottom:1px solid var(--line);white-space:nowrap}td:first-child,th:first-child{text-align:left}th{font-weight:500}#table{margin-top:12px;max-height:365px;overflow:auto}thead{position:sticky;top:0;background:var(--paper)}#range{font-size:13px}.warn{color:var(--muted);padding:0 0 14px}
 @media(max-width:740px){main{width:94%;margin-top:14px}.grid{grid-template-columns:1fr;gap:12px}.list{max-height:130px}section{padding:15px}aside{padding:10px}.tabs button{font-size:13px;padding:9px}header{padding:0 10px}.stats{gap:8px}.stats div{min-width:78px}table,th{font-size:12px}.row{gap:8px}.stats b{font-size:16px}}
-[hidden]{display:none!important}.dept{margin:16px 0 0;font-size:12px;font-weight:700;color:var(--teal);text-transform:uppercase;letter-spacing:.5px}.tag{display:inline-block;font-size:12px;padding:1px 8px;border-radius:9px;background:var(--tint);margin-right:6px}.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.chips button{padding:5px 11px;border-radius:16px;font-size:13px}.adder{display:flex;flex-wrap:wrap;gap:8px}.adder input[name=item]{flex:1 1 190px}.adder input[name=qty]{width:96px}.shopline .quiet{padding:5px 10px;font-size:12px}.tabs{flex-wrap:wrap}.tabs button{padding:9px 11px}.tabs button[aria-pressed=true]{background:#006c62} #shopping{min-width:0}#shopping small{display:block}.shopgrid{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(240px,1fr);gap:16px;align-items:start}.ticket{border-top:4px solid var(--teal)}.shopline{display:flex;align-items:center;gap:14px;padding:14px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}.flex{flex:1;min-width:0}.amount{text-align:right;white-space:nowrap}.shopline input[type=checkbox]{width:20px;height:20px;accent-color:var(--teal)}.shopline:has(input:checked) .flex{text-decoration:line-through;opacity:.5}.shopline b{font-size:15px}.choose{width:100%;margin-top:9px;display:flex;align-items:center;justify-content:space-between;text-align:left;gap:8px}.choose[aria-pressed=true]{color:inherit;background:var(--tint);box-shadow:inset 0 0 0 2px var(--teal)}.choose b{font-size:15px}.choose small{margin-top:2px}.wrap{overflow:auto}#shopping td:nth-child(2){white-space:normal;min-width:135px;text-align:left;max-width:320px}#shopping th:nth-child(2){text-align:left}#shopping details{border-top:1px solid var(--line);padding:11px 0;margin-top:8px}#shopping summary{cursor:pointer;line-height:1.55}#shopping input[type=number]{width:95px}#shopping button{font-weight:550}.minor{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:12px 0}#shopping h2{margin-bottom:8px}a{color:var(--teal)}.filters{margin:12px 0;display:flex;gap:8px;flex-wrap:wrap}.filters input{flex:1;min-width:160px}.accent{background:#006c62;color:white;border:0}.accent:hover{background:#015950}#shopping .hint{padding:12px 0;color:var(--muted);max-width:86ch;font-size:13px}#shopping summary b{margin-right:8px}.badge{display:inline-block;font-size:12px;color:var(--teal);background:var(--tint);padding:3px 8px;border-radius:5px}.sidelist{display:grid;gap:6px}.chips button[data-pick]{padding:9px 14px;border-radius:20px;font-size:14px;max-width:min(100%,290px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.chips button[data-pick][aria-pressed=true]{background:#006c62}.chips .likely{border-color:var(--teal);border-width:2px}.shopline:last-child{padding-bottom:0}#shopping .shopgrid section{margin-bottom:12px}.flex>small{margin-top:4px}.sale{color:var(--teal);font-weight:600}.tripinfo{margin:15px 0 10px}.care{color:var(--muted);font-size:13px}
+[hidden]{display:none!important}.dept{margin:16px 0 0;font-size:12px;font-weight:700;color:var(--teal);text-transform:uppercase;letter-spacing:.5px}.tag{display:inline-block;font-size:12px;padding:1px 8px;border-radius:9px;background:var(--tint);margin-right:6px}.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.chips button{padding:5px 11px;border-radius:16px;font-size:13px}.adder{display:flex;flex-wrap:wrap;gap:8px}.adder input[name=item]{flex:1 1 190px}.adder input[name=qty]{width:96px}.shopline .quiet{padding:5px 10px;font-size:12px}.tabs{flex-wrap:wrap}.tabs button{padding:9px 11px}.tabs button[aria-pressed=true]{background:var(--teal)} #shopping{min-width:0}#shopping small{display:block}.shopgrid{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(240px,1fr);gap:16px;align-items:start}.ticket{border-top:4px solid var(--teal)}.shopline{display:flex;align-items:center;gap:14px;padding:14px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}.flex{flex:1;min-width:0}.amount{text-align:right;white-space:nowrap}.shopline input[type=checkbox]{width:20px;height:20px;accent-color:var(--teal)}.shopline:has(input:checked) .flex{text-decoration:line-through;opacity:.5}.shopline b{font-size:15px}.choose{width:100%;margin-top:9px;display:flex;align-items:center;justify-content:space-between;text-align:left;gap:8px}.choose[aria-pressed=true]{color:inherit;background:var(--tint);box-shadow:inset 0 0 0 2px var(--teal)}.choose b{font-size:15px}.choose small{margin-top:2px}.wrap{overflow:auto}#shopping td:nth-child(2){white-space:normal;min-width:135px;text-align:left;max-width:320px}#shopping th:nth-child(2){text-align:left}#shopping details{border-top:1px solid var(--line);padding:11px 0;margin-top:8px}#shopping summary{cursor:pointer;line-height:1.55}#shopping input[type=number]{width:95px}#shopping button{font-weight:550}.minor{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:12px 0}#shopping h2{margin-bottom:8px}a{color:var(--teal)}.filters{margin:12px 0;display:flex;gap:8px;flex-wrap:wrap}.filters input{flex:1;min-width:160px}.accent{background:var(--teal);color:var(--on);border:0}.accent:hover{background:var(--teal)}#shopping .hint{padding:12px 0;color:var(--muted);max-width:86ch;font-size:13px}#shopping summary b{margin-right:8px}.badge{display:inline-block;font-size:12px;color:var(--teal);background:var(--tint);padding:3px 8px;border-radius:5px}.sidelist{display:grid;gap:6px}.chips button[data-pick]{padding:9px 14px;border-radius:20px;font-size:14px;max-width:min(100%,290px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.chips button[data-pick][aria-pressed=true]{background:var(--teal)}.chips .likely{border-color:var(--teal);border-width:2px}.shopline:last-child{padding-bottom:0}#shopping .shopgrid section{margin-bottom:12px}.flex>small{margin-top:4px}.sale{color:var(--teal);font-weight:600}.tripinfo{margin:15px 0 10px}.care{color:var(--muted);font-size:13px}
 @media(max-width:850px){.shopgrid{grid-template-columns:1fr;gap:0}.tabs{width:100%;gap:2px}.tabs button{flex-grow:1}.shopline{gap:9px}.choose{padding:9px}.shopline b{font-size:14px}#shopping .stats small{font-size:12px}.sidelist{grid-template-columns:repeat(2,minmax(0,1fr))}.choose .amount{white-space:normal}}@media(max-width:460px){.sidelist{grid-template-columns:1fr}.shopline{gap:7px}.stats div{min-width:84px}}
 .kosar{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px;align-items:start;margin-bottom:16px}
 #find{width:100%;font-size:17px;padding:13px 16px;border-radius:12px;margin-bottom:14px}
 .boxes{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
-.box{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:10px 8px;min-width:0}
+.box{background:var(--paper);border:1px solid var(--line);border-radius:var(--round);padding:10px 8px;min-width:0}
 #shopping h3,.box h3,.mycart h3{margin:0 0 4px 6px;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px}
 #shopping .tile{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:46px;padding:5px 6px 5px 10px;border:0;border-radius:9px;background:none;color:inherit;text-align:left;font-weight:500}
 .tile span{min-width:0;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
-.tile em{display:block;font-style:normal;font-size:12px;color:#d27631}
+.tile em{display:block;font-style:normal;font-size:12px;color:var(--alert)}
 .tile i{flex:none;width:30px;height:30px;border-radius:50%;background:var(--tint);display:grid;place-items:center;font-style:normal;font-size:19px}.tile i::before{content:"+"}
 #shopping .tile:hover{background:var(--tint)}#shopping .tile[aria-pressed=true]{background:color-mix(in srgb,var(--teal) 22%,var(--paper))}
-.tile[aria-pressed=true] i{background:var(--teal);color:#fff}.tile[aria-pressed=true] i::before{content:"✓"}
+.tile[aria-pressed=true] i{background:var(--teal);color:var(--on)}.tile[aria-pressed=true] i::before{content:"✓"}
 #found{display:grid;gap:12px}#allmine{margin-top:12px}#allmine>summary{padding:12px;border:1px solid var(--line);border-radius:10px;text-align:center}#allmine .boxes{margin-top:12px}
 .mycart{position:sticky;top:10px;max-height:calc(100vh - 90px);overflow:auto}
 .cartline label{display:flex;align-items:center;gap:10px;flex:1;min-width:0;min-height:34px;cursor:pointer}.cartline input{flex:none;width:22px;height:22px;margin:0;accent-color:var(--teal)}.cartline input:checked~span,.cartline:has(input:checked) label{text-decoration:line-through;opacity:.55}.cartline{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0 8px 6px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.cartline .price{display:block;font-size:12px;color:var(--muted)}
 .qty{display:flex;align-items:center;gap:6px;white-space:nowrap}.qty button{width:34px;height:34px;padding:0}.qty b{min-width:58px;text-align:center;font-weight:500}
 #shopping .go{display:block;width:100%;text-align:left;margin-top:12px;background:var(--tint);border:0;padding:12px}.go strong{display:block;font-size:21px}
 .wide{width:100%;margin-top:10px}.picker>.wide{margin:0 0 12px}#shopping .wide.quiet{font-size:13px;border:0;color:var(--muted)}.mycart .empty{padding:14px 6px;text-align:left}
 .phonebar{display:none}
 @media(max-width:850px){.kosar{grid-template-columns:1fr}.mycart{position:static;max-height:none;order:-1}
-#shopping .phonebar{display:flex;position:sticky;bottom:8px;z-index:2;width:100%;justify-content:space-between;gap:10px;margin:0 0 16px;padding:13px 16px;background:#006c62;color:#fff;border:0}}
+#shopping .phonebar{display:flex;position:sticky;bottom:8px;z-index:2;width:100%;justify-content:space-between;gap:10px;margin:0 0 16px;padding:13px 16px;background:var(--teal);color:var(--on);border:0}}
+#menu,#refresh{background:none;color:inherit}
+#find{border-radius:999px}
+#shopping .tile.offer{justify-content:flex-start}.offer span{flex:1;display:block}
+.tabs{flex-wrap:nowrap;justify-content:space-between}.tabs button{white-space:nowrap;min-width:0;min-height:40px}
+@media(max-width:460px){.tabs button{font-size:12.5px;padding:8px 4px}}@media(max-width:340px){.tabs button{font-size:11px;padding:8px 2px}}
+.offer small{font-weight:400}.offer>b{white-space:nowrap}#shelf{display:grid;gap:12px}#shelf .note{margin:0}
 `;
 const unit = u => esc(LANGUAGE==="hu"?({roll:"tekercs",pack:"csomag"}[u]||u):u);
 const LANGUAGE = "hu";   // always Hungarian, whatever language Home Assistant uses; "en" also works
@@ -254,19 +261,43 @@ class GVHHistory extends HTMLElement {
     const a=this.a,p=this.plan,box=this.$("found"),text=(this.query||"").trim();
     const fold=x=>x.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,""),words=fold(text).split(/\s+/);
     box.hidden=!text;this.$("boxes").hidden=!!text;
-    if(!text){box.innerHTML="";return}
+    clearTimeout(this.seek);
+    if(!text){box.innerHTML="";this.shelf=null;return}
     const match=n=>words.every(w=>fold(n).includes(w)),have=new Set(p.groups.map(g=>g.key));
     const mine=p.groups.filter(g=>match(this.label(g))).sort((x,y)=>y.count-x.count).slice(0,8);
     const other=p.catalog.items.filter(i=>!have.has(i[0])&&match(a(i[3],i[2]))).slice(0,8);
     box.innerHTML=(mine.length?`<div class="box"><h3>${a('You bought these','Amit már vettél')}</h3>${mine.map(g=>this.tile(g.key,this.label(g),this.due(g))).join('')}</div>`:'')
       +(other.length?`<div class="box"><h3>${a('Others','Más termékek')}</h3>${other.map(i=>this.tile(i[0],a(i[3],i[2]))).join('')}</div>`:'')
-      +`<button class="wide" id="typed">„${esc(text)}” ${a('add as typed','hozzáadása új tételként')}</button>`;
+      +`<div id="shelf" aria-live="polite"></div>`
+      +`<button class="wide" id="typed">„${esc(text)}” ${a('add without a price','hozzáadása ár nélkül')}</button>`;
     this.picks(box);
+    // Today's shop prices arrive a moment later. A slow old answer must never replace a newer one.
+    if(this.shelf?.text===text)this.showShelf();
+    else if(text.length>1)this.seek=setTimeout(async()=>{
+      let found=null;
+      try{found=await this._hass.callWS({type:"gvh_arfigyelo/find",query:text})}catch(e){console.error(e)}
+      if((this.query||"").trim()!==text)return;
+      this.shelf={text,found};this.showShelf();
+    },300);
     // Words like "zabital dm" are understood by Home Assistant.
     this.$("typed").onclick=()=>{this.query="";this.reloadPlan({action:"say",value:text})};
   }
+  showShelf(){
+    const a=this.a,box=this.$("shelf"),found=this.shelf?.found;
+    if(!box)return;
+    if(!found){box.innerHTML=`<p class="note">${a('The shop prices cannot be searched now.','A bolti árak most nem kereshetők.')}</p>`;return}
+    const pack=x=>x.unit==='kg'&&x.size<1?fmt.format(+(x.size*1000).toFixed(1))+' g':fmt.format(x.size)+' '+unit(x.unit);
+    const row=x=>`<button class="tile offer" data-pin="${esc(x.chain+'|'+x.pid)}" aria-pressed="${this.plan.picked.includes(x.key)}"><span>${esc(x.name)}<small>${esc(x.chain)} · ${pack(x)} · ${ft(x.unit_price)}/${unit(x.unit)}</small></span><b>${ft(x.price)}</b><i aria-hidden="true"></i></button>`;
+    box.innerHTML=found.groups.map(g=>`<div class="box"><h3>${esc(g.category)}</h3>${g.items.map(row).join('')}</div>`).join('')
+      +(found.groups.length?'':`<p class="note">${a('No shop price for these words.','Erre a szóra nincs bolti ár.')}</p>`)
+      +(found.more?`<p class="note">${a('More results: type one more word.','Van még találat. Írj be még egy szót.')}</p>`:'')
+      +(found.elsewhere?`<p class="note">${a('Also in shops you switched off','Kikapcsolt boltban is van')}: ${found.elsewhere}</p>`:'');
+    box.querySelectorAll("[data-pin]").forEach(b=>b.onclick=()=>{b.disabled=true;this.query="";this.shelf=null;this.reloadPlan({action:"pin",value:b.dataset.pin})});
+  }
   // One step on the − and + buttons: a piece, or 100 g below a kilo and half a kilo above it.
   step(g,up){
+    // A product picked from the search moves in whole packs.
+    if(g.key.startsWith('p_'))return +Math.max(0,g.quantity+(up?g.size:-g.size)).toFixed(3);
     const q=g.quantity,d=g.unit==='kg'||g.unit==='l'?(up?q<1:q<=1)?.1:.5:1;
     return +Math.max(0,q+(up?d:-d)).toFixed(3);
   }
@@ -281,14 +312,19 @@ class GVHHistory extends HTMLElement {
     const mine=p.picked.map(k=>p.groups.find(g=>g.key===k)).filter(Boolean),need=p.groups.filter(g=>this.due(g)),own=p.settings.own||[];
     const title=x=>x.shops.join(' + ');
     // Every line has its tick box here, also when no shop has a price for it.
-    const at=k=>c?.stops.flatMap(s=>s.lines).find(x=>x.item===k)?.chain||'';
-    const tick=(g,done)=>`<label><input type="checkbox" data-bought="${g.key}" data-shop="${done?'':esc(at(g.key))}" aria-label="${esc(a('Bought: ','Megvettem: ')+this.label(g))}" ${done?'checked':''}> <span>${esc(this.label(g))}</span></label>`;
+    const found=k=>c?.stops.flatMap(s=>s.lines).find(x=>x.item===k);
+    const at=k=>found(k)?.chain||'';
+    // The price under the name. The shop is named only when the plan has more than one.
+    const tag=k=>{const x=found(k);
+      return `<small class="price">${!x||x.unknown?a('No price','Nincs ár'):(x.estimate?a('Last time ','Legutóbb '):'')+ft(x.cost)+(c.stops.length>1?' · '+esc(x.chain):'')}</small>`};
+    const tick=(g,done)=>`<label><input type="checkbox" data-bought="${g.key}" data-shop="${done?'':esc(at(g.key))}" aria-label="${esc(a('Bought: ','Megvettem: ')+this.label(g))}" ${done?'checked':''}> <span>${esc(this.label(g))}${done?'':tag(g.key)}</span></label>`;
     const got=Object.entries(p.settings.added||{}).filter(([,v])=>v.done===p.day).map(([k])=>{const i=p.catalog.items.find(i=>i[0]===k);
       // Something you never bought before has no card of its own once ticked: take its name from the catalogue.
-      return p.groups.find(g=>g.key===k)||i&&{key:k,label:i[2],en:i[3]}}).filter(Boolean);
+      const pin=p.settings.pins?.[k];
+      return p.groups.find(g=>g.key===k)||i&&{key:k,label:i[2],en:i[3]}||pin&&{key:k,label:pin.name,en:pin.name}}).filter(Boolean);
     const open=own.filter(o=>!o.done).length;
     const row=g=>`<div class="cartline">${tick(g)}<div class="qty">
-      <button data-qtyset="${g.key}" data-to="${this.step(g,false)}" aria-label="${esc(a('Less: ','Kevesebb: ')+this.label(g))}">−</button><b>${fmt.format(g.quantity)} ${unit(g.unit)}</b>
+      <button data-qtyset="${g.key}" data-to="${this.step(g,false)}" aria-label="${esc(a('Less: ','Kevesebb: ')+this.label(g))}">−</button><b>${g.key.startsWith('p_')?fmt.format(Math.ceil(g.quantity/g.size-1e-6))+' ×':fmt.format(g.quantity)+' '+unit(g.unit)}</b>
       <button data-qtyset="${g.key}" data-to="${this.step(g,true)}" aria-label="${esc(a('More: ','Több: ')+this.label(g))}">+</button></div></div>${this.dietpick(g)}`;
     const hint=p.suggestions?.[0];
     const side=`<aside class="mycart" id="mycart"><h3>${a('In the cart','A kosárban')} · ${mine.length+open}</h3>
@@ -406,6 +442,7 @@ class GVHHistory extends HTMLElement {
     const a=this.a,box=(h,l)=>`<section><h2>${h}</h2><ol class="help">${l.map(x=>`<li>${x}</li>`).join('')}</ol></section>`;
     return box(a('How to shop','Így vásárolj'),[
       a('Open <b>Cart</b> and tap what you need.','Nyisd meg: <b>Kosár</b>. Koppints arra, ami kell.'),
+      a('Or type a word in the search box, for example "karaj". Tap a shop product to put exactly that one in the cart.','Vagy írj a keresőbe, például: karaj. Koppints egy bolti termékre: pont az kerül a kosárba.'),
       a('On the right (on a phone on top) you see the cart, the shop to go to and what you pay. Change amounts with − and +.','Jobb oldalt (telefonon felül) látod a kosarat, a boltot és az árat. A mennyiséget a − és + gombbal állítod.'),
       a('Look at "While you are there". Tap + if you want something.','Nézd meg: „Ha már ott vagy”. Ha kell valami, koppints a + gombra.'),
       a('If a product says you bought more than one kind, tap the kind you want.','Ha azt látod: „Többfélét vettél”, koppints a kívánt fajtára.'),

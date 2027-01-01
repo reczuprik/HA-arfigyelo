@@ -327,3 +327,8 @@ item=dict(key='k',shop='Kifli',new=False,fix=None,label='x',group='cold',en='x',
 assert cart(('Kifli',),[(item,{'Kifli':line})],{})['net']==0
 assert cart(('Kifli',),[(dict(item,shop='Lidl'),{'Kifli':line})],{})['net']<0
 print('UNIT 0.7 review fixes OK')
+# 0.7.3: a cold cut whose receipt name states no meat percent keeps its last price.
+rows=[[day(n),'Lidl','Szel. karaj','pack',1,1,399,''] for n in (60,40,20)]
+r=plan(rows,[],T,{'added':{'g_szeletelt_karaj':{}},'shops':['Lidl']})
+assert r['best']['total']==399 and r['best']['stops'][0]['lines'][0]['estimate']
+print('UNIT 0.7.3 cold cut price OK')

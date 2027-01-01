@@ -26,7 +26,7 @@ from .planner import plan, offers, sized_rows, CHAINS, DEAL, LABELS, PREFERRED
 from .matching import load_own
 from .generic import GROUPS, HUNGARIAN, ITEMS, LEVELS, find, wish
 from .loyalty import CARDS, categories, fetch as fetch_cards, with_cards
-from . import lidl, webshop
+from . import lidl, shelf, webshop
 from .regulars import Index
 from .prices import FIELDS, csv_output
 from .purchases import load_receipts, normalized_history, pack
@@ -35,12 +35,12 @@ from .kifli import targets,fetch
 _LOGGER=logging.getLogger(__name__)
 STORE=DOMAIN+"_planner"
 DEFAULTS={"diet":{},"shops":list(PREFERRED),"single":False,"stock":{},"qty":{},"sizes":{},"travel":{},"kifli":False,"alerts":True,
-          "hidden":[],"bought":{},"paid":{},"own":[],"stop":1000,"watch":[],"level":{},"added":{},"cards":["Tesco","Auchan","Rossmann+"],"coupons":True,
+          "hidden":[],"bought":{},"paid":{},"own":[],"pins":{},"stop":1000,"watch":[],"level":{},"added":{},"cards":["Tesco","Auchan","Rossmann+"],"coupons":True,
           "webshop":True,"web":{},"fix":{},"deal":DEAL}
 ALL_CARDS={**CARDS,**{c:c for c in webshop.CARDS}}
 CATALOG={"items":[[k,i["group"],i["hu"],i["en"],i["unit"],i["amount"]] for k,i in ITEMS.items()],
          "groups":GROUPS,"levels":LEVELS}
-KEY=re.compile(r"x_[0-9a-f]{12}")
+KEY=re.compile(r"[xp]_[0-9a-f]{12}")
 REPEAT_DAYS=7
 NOTICE="gvh_arfigyelo_trip"
 
@@ -425,6 +425,18 @@ class Shopping:
                 prefs["level"]={**prefs["level"],k:edit["level"]}
             if edit.get("shop") or edit.get("words"):
                 self.fix(prefs,k,edit.get("shop",""),edit.get("words",""))
+        elif action=="pin" and isinstance(v,str):
+            # One exact product from the search. The server looks it up: the page sends only which one.
+            chain,_,pid=v.partition("|")
+            offer=next((q for q in self.quotes if q["chain"]==chain and q["pid"]==pid),None)
+            if not offer or chain not in prefs["shops"]:
+                raise ValueError("Unknown product")
+            key=shelf.pin_key(chain,pid)
+            pins={a:b for a,b in prefs["pins"].items() if a!=key}
+            if len(pins)>=200:
+                raise ValueError("Too many products")
+            prefs["pins"]={**pins,key:{n:offer[n] for n in ("chain","pid","name","unit","size")}|{"price":offer["high"]}}
+            self.change(prefs,{"action":"add","key":key,"value":0},day,rows)
         elif action=="drop" and known:
             prefs["added"]={a:b for a,b in prefs["added"].items() if a!=k}
         elif action=="take" and (k in CHAINS or k in ("need","")):
@@ -567,6 +579,16 @@ async def search(hass,connection,msg):
     found=await hass.async_add_executor_job(lookup,service.quotes,msg["query"][:120],
                                            msg.get("unit"),msg.get("chain"))
     connection.send_result(msg["id"],found)
+
+
+@websocket_api.websocket_command({"type":"gvh_arfigyelo/find",vol.Required("query"):str})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def find_products(hass,connection,msg):
+    service=hass.data[STORE]
+    report=service.report or await service.refresh()
+    connection.send_result(msg["id"],await hass.async_add_executor_job(
+        shelf.search,service.quotes,msg["query"],report["settings"]["shops"]))
 
 
 @websocket_api.websocket_command({"type":"gvh_arfigyelo/webshop",vol.Required("query"):str})

@@ -5,9 +5,9 @@ from homeassistant.components.http import StaticPathConfig
 from . import DOMAIN
 from .series import read_dashboard
 
-from .shopping import STORE, Shopping, shopping_plan, search, tracked, web_search
+from .shopping import STORE, Shopping, shopping_plan, search, tracked, web_search, find_products
 
-JS_PATH = "/gvh-arfigyelo-static/panel-0.7.2.js"
+JS_PATH = "/gvh-arfigyelo-static/panel-0.7.3.js"
 
 
 async def register(hass):
@@ -15,6 +15,7 @@ async def register(hass):
     websocket_api.async_register_command(hass, shopping_plan)
     websocket_api.async_register_command(hass, search)
     websocket_api.async_register_command(hass, web_search)
+    websocket_api.async_register_command(hass, find_products)
     await hass.http.async_register_static_paths([
         StaticPathConfig(JS_PATH, str(Path(__file__).with_name("panel.js")), False)
     ])
