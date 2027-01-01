@@ -7,7 +7,7 @@ from .series import read_dashboard
 
 from .shopping import STORE, Shopping, shopping_plan, search, tracked, web_search, find_products
 
-JS_PATH = "/gvh-arfigyelo-static/panel-0.7.3.js"
+JS_PATH = "/gvh-arfigyelo-static/panel-0.8.0.js"
 
 
 async def register(hass):
@@ -23,7 +23,7 @@ async def register(hass):
     await panel_custom.async_register_panel(
         hass, frontend_url_path="gvh-history", webcomponent_name="gvh-history-panel",
         sidebar_title="Árfigyelő", sidebar_icon="mdi:chart-line",
-        module_url=JS_PATH, embed_iframe=False, require_admin=True)
+        module_url=JS_PATH, embed_iframe=False, require_admin=False)
 
 
 @websocket_api.websocket_command({"type": "gvh_arfigyelo/history"})

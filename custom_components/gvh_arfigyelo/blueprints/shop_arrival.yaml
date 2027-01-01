@@ -24,7 +24,7 @@ blueprint:
       name: Bolt
       selector:
         select:
-          options: [Lidl, Auchan, Tesco, Spar, Aldi, Rossmann, dm]
+          options: [Lidl, Auchan, Tesco, Spar, Aldi, Penny, Rossmann, dm, Müller]
     phone:
       name: Telefon a Home Assistant alkalmazással
       selector:

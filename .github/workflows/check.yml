@@ -9,7 +9,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: "3.14"}
-      - run: pip install aiohttp && python -I tests/test_unit.py custom_components/gvh_arfigyelo && python -I tests/test_search.py custom_components/gvh_arfigyelo
+      - run: pip install aiohttp && python -I tests/test_unit.py custom_components/gvh_arfigyelo && python -I tests/test_search.py custom_components/gvh_arfigyelo && python -I tests/test_080.py custom_components/gvh_arfigyelo
   hassfest:
     runs-on: ubuntu-latest
     steps:

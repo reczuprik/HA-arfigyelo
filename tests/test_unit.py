@@ -129,7 +129,7 @@ b=one(added={'g_sertescomb':{'qty':2}},level={'g_sertescomb':3});l=b['stops'][0]
 assert (l['chain'],l['cost'],l['saving'],l['group'])==('Tesco',4200,0,'meat'),l
 assert one(added={'g_sertescomb':{'qty':1}})['shops']==['Spar'] and one(added={'g_sertescomb':{'qty':1}},level={'g_sertescomb':1})['shops']==['Lidl']
 assert one(added={'g_sertescomb':{'qty':1}},level={'g_sertescomb':4}) is None
-assert set(CHAINS)=={'Lidl','Auchan','Tesco','Spar','Aldi','Rossmann','dm','Kifli'}
+assert set(CHAINS)=={'Lidl','Auchan','Tesco','Spar','Aldi','Penny','Rossmann','dm','Müller','Kifli'}
 print('UNIT 2.2 OK')
 assert quality('Mélyalmos tojás 10M','dairy','g_tojas')==(2,'mélyalmos') and find('sertéscomb alap')==('g_sertescomb',None,1)
 

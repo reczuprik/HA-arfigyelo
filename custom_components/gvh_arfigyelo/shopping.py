@@ -36,7 +36,9 @@ _LOGGER=logging.getLogger(__name__)
 STORE=DOMAIN+"_planner"
 DEFAULTS={"diet":{},"shops":list(PREFERRED),"single":False,"stock":{},"qty":{},"sizes":{},"travel":{},"kifli":False,"alerts":True,
           "hidden":[],"bought":{},"paid":{},"own":[],"pins":{},"stop":1000,"watch":[],"level":{},"added":{},"cards":["Tesco","Auchan","Rossmann+"],"coupons":True,
-          "webshop":True,"web":{},"fix":{},"deal":DEAL}
+          "webshop":True,"web":{},"fix":{},"deal":DEAL,"no":{},"undo":None,"family":False}
+# What a household member without admin rights may do, once you switched family access on.
+FAMILY={"add","drop","bought","own","say","pin","take","suggest","diet","not","undo"}
 ALL_CARDS={**CARDS,**{c:c for c in webshop.CARDS}}
 CATALOG={"items":[[k,i["group"],i["hu"],i["en"],i["unit"],i["amount"]] for k,i in ITEMS.items()],
          "groups":GROUPS,"levels":LEVELS}
@@ -396,7 +398,7 @@ class Shopping:
     def change(self, prefs, edit, day, rows):
         k,v,action=edit.get("key",""),edit["value"],edit["action"]
         known=k in LABELS or k in ITEMS or bool(KEY.fullmatch(k))
-        if action in ("kifli","alerts","coupons","webshop","single") and type(v) is bool:
+        if action in ("kifli","alerts","coupons","webshop","single","family") and type(v) is bool:
             prefs[action]=v
         elif action=="shop" and k in CHAINS and type(v) is bool:
             shops=[x for x in CHAINS if (v if x==k else x in prefs["shops"])]
@@ -439,7 +441,24 @@ class Shopping:
             self.change(prefs,{"action":"add","key":key,"value":0},day,rows)
         elif action=="drop" and known:
             prefs["added"]={a:b for a,b in prefs["added"].items() if a!=k}
+        elif action=="not" and known and isinstance(v,str) and v.partition("|")[0] in CHAINS and 0<len(v.partition("|")[2])<=120:
+            prefs["undo"]={"day":str(day),"no":prefs["no"]}
+            prefs["no"]={**prefs["no"],k:([x for x in prefs["no"].get(k,[]) if x!=v]+[v])[-40:]}
+        elif action=="unnot" and known:
+            prefs["no"]={a:b for a,b in prefs["no"].items() if a!=k}
+        elif action=="undo":
+            old=prefs["undo"] or {}
+            if "added" in old:
+                prefs["added"]={**old["added"],**prefs["added"]}
+            if "own" in old:
+                have={x["uid"] for x in prefs["own"]}
+                prefs["own"]=prefs["own"]+[x for x in old["own"] if x["uid"] not in have]
+            if "no" in old:
+                prefs["no"]=old["no"]
+            prefs["undo"]=None
         elif action=="take" and (k in CHAINS or k in ("need","")):
+            if not k and prefs["added"]:
+                prefs["undo"]={"day":str(day),"added":prefs["added"]}
             # One tap: all bargains of one shop, or everything that you probably need. Nothing: an empty cart.
             report=self.report or {}
             if k in CHAINS:
@@ -502,6 +521,9 @@ class Shopping:
             text=v.strip()[:200]
             if not re.fullmatch(r"own_[0-9a-f]{12}",k) or (text and len(rest)>=200):
                 raise ValueError("Bad item")
+            gone=[x for x in prefs["own"] if x["uid"]==k]
+            if gone and not text:
+                prefs["undo"]={"day":str(day),"own":gone}
             prefs["own"]=rest+([{"uid":k,"text":text,"done":bool(edit.get("done"))}] if text else [])
         elif action=="stock" and known and type(v) is int and v in (0,7,30,90,-1):
             values=dict(prefs["stock"])
@@ -555,15 +577,24 @@ class Shopping:
     vol.Optional("edit"):{vol.Required("action"):str,vol.Required("value"):vol.Any(str,int,float,bool),
     vol.Optional("key"):str,vol.Optional("level"):int,vol.Optional("id"):str,vol.Optional("shop"):str,vol.Optional("qty"):vol.Any(int,float),
     vol.Optional("words"):str,vol.Optional("done"):bool}})
-@websocket_api.require_admin
 @websocket_api.async_response
 async def shopping_plan(hass,connection,msg):
+    admin,edit,force=connection.user.is_admin,msg.get("edit"),msg.get("refresh",False)
+    if not admin:
+        if not (await hass.data[STORE].load_prefs())["family"] or edit and edit["action"] not in FAMILY:
+            return connection.send_error(msg["id"],"unauthorized","Ehhez nincs jogod.")
+        force=False
+        # Quality, brand and shop rules of a product stay with the admin.
+        if edit and edit["action"]=="add":
+            edit={a:b for a,b in edit.items() if a not in ("level","shop","words")}
     try:
-        result=await hass.data[STORE].refresh(msg.get("refresh",False),msg.get("edit"))
-        if (msg.get("refresh") or (msg.get("edit") or {}).get("action")=="coupons") and await hass.data[STORE].update_coupons():
+        result=await hass.data[STORE].refresh(force,edit)
+        if (force or (msg.get("edit") or {}).get("action")=="coupons") and await hass.data[STORE].update_coupons():
             result=await hass.data[STORE].refresh(True)
         if (msg.get("edit") or {}).get("action") in ("web","webshop") and await hass.data[STORE].update_web(True):
             result=await hass.data[STORE].refresh(True)
+        if not admin:
+            result=dict(result,audit={},coupons=[],coupon_state=None)
         connection.send_result(msg["id"],result)
     except (ValueError,OSError,TypeError):
         connection.send_error(msg["id"],"invalid_settings","Ellenőrizd a mennyiséget, a kiszerelést vagy a helyi fájlokat.")
@@ -582,10 +613,11 @@ async def search(hass,connection,msg):
 
 
 @websocket_api.websocket_command({"type":"gvh_arfigyelo/find",vol.Required("query"):str})
-@websocket_api.require_admin
 @websocket_api.async_response
 async def find_products(hass,connection,msg):
     service=hass.data[STORE]
+    if not connection.user.is_admin and not (await service.load_prefs())["family"]:
+        return connection.send_error(msg["id"],"unauthorized","Ehhez nincs jogod.")
     report=service.report or await service.refresh()
     connection.send_result(msg["id"],await hass.async_add_executor_job(
         shelf.search,service.quotes,msg["query"],report["settings"]["shops"]))

@@ -12,7 +12,7 @@ from .purchases import pack
 from .generic import BIO, FOOD, GROUPS, ITEMS, group_of, habit_level, keep_days, of_offer, of_receipt, quality
 from .regulars import CARE, Index, key_for, storable
 
-CHAINS = ("Lidl", "Auchan", "Tesco", "Spar", "Aldi", "Rossmann", "dm", "Kifli")
+CHAINS = ("Lidl", "Auchan", "Tesco", "Spar", "Aldi", "Penny", "Rossmann", "dm", "Müller", "Kifli")
 PREFERRED = ("Lidl", "Auchan", "Aldi", "Rossmann", "dm", "Kifli")
 STOP_COST = 1000      # what one more shop is worth to you, Ft; editable
 MISSING = 1500         # a picked item that this set of shops does not have, Ft: worth one more stop
@@ -378,6 +378,10 @@ def cart(shops, items, settings):
             gain = line["saving"]
         if item["new"]:
             line["saving"] = 0           # no habit to compare with, so no claimed saving
+        # What the same amount cost you before: your usual price and the cheapest you paid.
+        if item.get("history") and not (item["new"] or item.get("mixed") or line["simpler"] or line["estimate"]):
+            line["usual"] = ceil(item["rate"] * line["actual"] - 1e-6)
+            line["best_paid"] = ceil(min(h["rate"] for h in item["history"]) * line["actual"] - 1e-6)
         lines.append(dict(line, label=item["label"], item=item["key"], gain=gain, group=item["group"], en=item["en"],
                           want=item["level"], new=item["new"]))
     stops, fee_all, fee_extra = [], 0, 0
@@ -557,6 +561,10 @@ def plan(rows, quotes, today, settings, index=None, web=None, habits=()):
         if fix:
             # Brand and store constraints never override dietary or composition restrictions.
             found, below = ([q for q in l if suits(fix, q["chain"], q["name"])] for l in (found, below))
+        # "Not this one": never offer that product for this line again. A product you picked yourself stays.
+        no = set() if pin else set(settings.get("no", {}).get(item["key"], ()))
+        item["rejected"] = len(no)
+        found, below = ([q for q in l if f"{q['chain']}|{q['pid']}" not in no] for l in (found, below))
         found = [q for q in found if q["chain"] in shops_enabled]
         below.extend(q for q in found if not compatible(item, q))
         below = [q for q in below if q["chain"] in shops_enabled and q["unit"] == item["unit"]]

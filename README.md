@@ -16,7 +16,7 @@ Te összerakod a kosarat, az Árfigyelő megmondja, melyik boltba menj, és menn
 - **Tanul:** amit két külön napon kipipálsz, az rendszeres termék lesz.
 - Egy teendőlista és egy érzékelő. Nincs külön eszköz minden termékhez.
 
-Boltok: Lidl, Auchan, Tesco, Spar, Aldi, Rossmann, dm, Kifli.
+Boltok: Lidl, Auchan, Tesco, Spar, Aldi, Penny, Rossmann, dm, Müller, Kifli. A Pennyt és a Müllert a Beállítás, Haladó alatt kapcsold be.
 
 ## Telepítés (HACS)
 

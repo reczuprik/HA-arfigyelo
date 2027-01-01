@@ -356,6 +356,7 @@ def group_of(name):
 
 
 SHOPS = {"lidl": "Lidl", "auchan": "Auchan", "tesco": "Tesco", "spar": "Spar", "aldi": "Aldi",
+         "penny": "Penny", "muller": "Müller",
          "rossmann": "Rossmann", "rossman": "Rossmann", "dm": "dm", "kifli": "Kifli"}
 # Everyday names of one kind inside a wider catalogue item: (word in the text, item, word the product must have).
 KINDS = [(re.compile(rf"\b{a}(?:ital|tej)\b"), "növényi ital", b) for a, b in
